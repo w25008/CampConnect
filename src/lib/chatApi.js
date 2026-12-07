@@ -1,8 +1,8 @@
 import {
   createChatIdentity, restoreChatIdentity, decryptBackupPrivateJwk, encryptDirectMessage,
   decryptDirectMessage, decodeMessageContent, fingerprintPublicKey, messageKeyReferences, saveLocalChatIdentity,
-  loadLocalChatIdentity, clearLocalChatIdentity,
-  savePendingRecoveryCode, loadPendingRecoveryCode, clearPendingRecoveryCode,
+  loadLocalChatIdentity, loadPendingRecoveryCode, markRecoveryCodeBackedUp,
+  stageChatIdentity, promoteStagedChatIdentity, discardStagedChatIdentity,
 } from './e2ee.js';
 import { wrapPrivateKey, unwrapPrivateKey, PasswordBackupError } from './keyBackup.js';
 
@@ -14,11 +14,15 @@ export { PasswordBackupError };
 // the same moment — sign-in while effects remount, or a click while the
 // bootstrap is still running — and without this, two flows could both see
 // "no identity yet" and race to register different keys for one account.
+// The Web Locks API extends this to other tabs of the same browser: opening the
+// sign-up email link signs in the new tab and the original one together.
 const identityFlights = new Map();
 
 function withIdentityLock(userId, task) {
   const previous = identityFlights.get(userId) || Promise.resolve();
-  const current = previous.then(task, task);
+  const locks = globalThis.navigator?.locks;
+  const run = () => (locks ? locks.request(`campconnect-chat-identity:${userId}`, task) : task());
+  const current = previous.then(run, run);
   identityFlights.set(userId, current);
   const cleanup = () => {
     if (identityFlights.get(userId) === current) identityFlights.delete(userId);
@@ -71,6 +75,7 @@ async function savePasswordBackup(supabase, userId, publicKey, privateJwk, passw
       if (isMissingPasswordBackupTable(error)) return false;
       throw error;
     }
+    if (recoveryCode) await markRecoveryCodeBackedUp(userId, publicKey, true).catch(() => {});
     return true;
   } catch (error) {
     if (isMissingPasswordBackupTable(error)) return false;
@@ -92,8 +97,29 @@ export async function refreshPasswordBackupAfterRestore(supabase, userId, identi
     if (!code) return false;
     const privateJwk = await decryptBackupPrivateJwk(
       userId, identity.encryptedPrivateKey, code, identity.publicKey);
-    return savePasswordBackup(supabase, userId, identity.publicKey, privateJwk, password, code);
+    return await savePasswordBackup(supabase, userId, identity.publicKey, privateJwk, password, code);
   } catch { return false; }
+}
+
+// Make sure the password backup opens with the current account password, while
+// this browser still holds the recovery code. This covers accounts whose key
+// was created without a password in memory (the sign-up email link) and backups
+// left behind by an email password reset. Best-effort.
+async function syncPasswordBackup(supabase, userId, identity, password) {
+  if (!password || !identity.recoveryCode) return;
+  try {
+    const { available, row } = await passwordBackupRow(supabase, userId);
+    if (!available) return;
+    if (row?.public_key_fingerprint === identity.fingerprint) {
+      const opened = await unwrapPrivateKey(row, userId, identity.publicKey, password).catch(() => null);
+      if (opened?.recoveryCode === identity.recoveryCode) {
+        await markRecoveryCodeBackedUp(userId, identity.publicKey, true);
+        return;
+      }
+    }
+    await markRecoveryCodeBackedUp(userId, identity.publicKey, false);
+    await refreshPasswordBackupAfterRestore(supabase, userId, identity, password);
+  } catch { /* tried again at the next password sign-in */ }
 }
 
 // Set up (or refresh) the password backup when the user enters their
@@ -127,41 +153,39 @@ export async function recoverChatIdentityWithPassword(supabase, userId, password
   return { ...identity, status: 'ready', privateKey, recoveryCode: '' };
 }
 
-// Reveal the recovery code from the Profile page. The creation panel that
-// used to show the code once is gone, so the code must stay retrievable:
-//   1. A v2 password backup stores the code inside its encrypted payload —
+// Reveal the recovery code from the Profile page. The caller must check the
+// account password with Supabase first: this may save a new password backup
+// under it, and a backup under a mistyped password could never be opened.
+//   1. A v2 password backup stores the code inside its encrypted payload:
 //      unwrap it with the account password and return the code.
-//   2. Older v1 backups never stored the code. If this device still holds
-//      the pending code from creation (IndexedDB), verify it against the
-//      code-wrapped backup, upgrade the password backup to v2 with the
-//      password just entered, and return the code.
+//   2. Otherwise (v1 backup, no backup, or one still locked by the password
+//      from before an email reset) use the code this browser holds, and save
+//      it in a new password backup.
 //   3. Otherwise return { status: 'needs-code' } so the UI can ask for the
 //      code once (createPasswordBackupFromCode then stores it in a v2
 //      backup, and the typed code itself is what gets shown).
-// A wrong password against an existing backup throws PasswordBackupError.
 export async function revealRecoveryCode(supabase, userId, password) {
   const identity = await loadChatIdentity(supabase, userId);
   if (!identity.publicKey || !identity.encryptedPrivateKey) return { status: 'no-identity' };
-  const { available, row } = await passwordBackupRow(supabase, userId);
-  if (available && row && row.public_key_fingerprint === identity.fingerprint) {
-    const { privateJwk, recoveryCode } = await unwrapPrivateKey(row, userId, identity.publicKey, password);
-    if (recoveryCode) return { status: 'ok', recoveryCode };
-    // v1 backup: fall through to the local pending code, and upgrade below.
-    var v1PrivateJwk = privateJwk;
+  const { row } = await passwordBackupRow(supabase, userId);
+  if (row && row.public_key_fingerprint === identity.fingerprint) {
+    try {
+      const { recoveryCode } = await unwrapPrivateKey(row, userId, identity.publicKey, password);
+      if (recoveryCode) {
+        await markRecoveryCodeBackedUp(userId, identity.publicKey, true).catch(() => {});
+        return { status: 'ok', recoveryCode };
+      }
+    } catch (error) { if (!(error instanceof PasswordBackupError)) throw error; }
   }
   const pending = await loadPendingRecoveryCode(userId, identity.publicKey).catch(() => '');
-  if (pending) {
-    // Verify the local code really opens this account's code-wrapped backup
-    // before showing it or baking it into a password backup.
-    const privateJwk = v1PrivateJwk || await decryptBackupPrivateJwk(
-      userId, identity.encryptedPrivateKey, pending, identity.publicKey);
-    if (password) {
-      await savePasswordBackup(supabase, userId, identity.publicKey, privateJwk, password, pending)
-        .catch(() => false);
-    }
-    return { status: 'ok', recoveryCode: pending };
-  }
-  return { status: 'needs-code' };
+  if (!pending) return { status: 'needs-code' };
+  // Verify the local code really opens this account's code-wrapped backup
+  // before showing it or baking it into a password backup.
+  const privateJwk = await decryptBackupPrivateJwk(
+    userId, identity.encryptedPrivateKey, pending, identity.publicKey);
+  await savePasswordBackup(supabase, userId, identity.publicKey, privateJwk, password, pending)
+    .catch(() => false);
+  return { status: 'ok', recoveryCode: pending };
 }
 
 // Re-wrap the existing backup after an in-app password change: unlock with
@@ -194,6 +218,10 @@ export async function loadChatIdentity(supabase, userId) {
   if (!publicKey && !encryptedPrivateKey) return { status: 'new' };
   if (!publicKey || !encryptedPrivateKey) throw new Error('Your chat key setup is incomplete. Contact the project owner before sending messages.');
   let privateKey = await loadLocalChatIdentity(userId, publicKey);
+  // The server accepted this key but the tab closed before it was promoted.
+  if (!privateKey && await promoteStagedChatIdentity(userId, publicKey)) {
+    privateKey = await loadLocalChatIdentity(userId, publicKey);
+  }
   const pendingCode = await loadPendingRecoveryCode(userId, publicKey);
   if (!privateKey && pendingCode) {
     try {
@@ -206,21 +234,34 @@ export async function loadChatIdentity(supabase, userId) {
     privateKey, fingerprint, recoveryCode: privateKey ? pendingCode : '' };
 }
 
+// A five-character SQLSTATE means Postgres rejected and rolled back the call. A
+// network error has none: the server may have accepted it, so the staged
+// identity must be kept.
+const isDatabaseRejection = error => /^[0-9A-Z]{5}$/.test(error?.code || '');
+
 async function registerChatIdentityImpl(supabase, userId, password = '') {
   const existing = await loadChatIdentity(supabase, userId);
   if (existing.status !== 'new') return existing;
   const identity = await createChatIdentity(userId);
-  // Persist both pieces before the irrevocable server registration. If a tab
-  // closes after the RPC succeeds, the code is still shown on the next visit.
-  await saveLocalChatIdentity(userId, identity.privateKey, identity.publicKey);
-  try { await savePendingRecoveryCode(userId, identity.recoveryCode, identity.publicKey); }
-  catch (error) { await clearLocalChatIdentity(userId); throw error; }
+  // Persist the key and code before the irrevocable server registration, so
+  // neither is lost if the tab closes right after the RPC succeeds.
+  await stageChatIdentity(userId, identity);
   const { error } = await supabase.rpc('register_chat_identity', {
     p_public_key: identity.publicKey,
     p_encrypted_private_key: identity.encryptedPrivateKey,
     p_fingerprint: await fingerprintPublicKey(identity.publicKey),
   });
-  if (error) throw new Error(`Could not confirm chat setup: ${error.message}. Refresh before retrying.`);
+  if (error) {
+    if (isDatabaseRejection(error)) {
+      await discardStagedChatIdentity(userId, identity.publicKey).catch(() => {});
+      // Another tab or device registered first: use that identity.
+      const winner = await loadChatIdentity(supabase, userId);
+      if (winner.status !== 'new') return winner;
+    }
+    throw new Error(`Could not confirm chat setup: ${error.message}. Refresh before retrying.`);
+  }
+  // If this fails, the next load promotes the staged identity.
+  await promoteStagedChatIdentity(userId, identity.publicKey).catch(() => {});
   // Best-effort password backup while the private JWK is still in memory; a
   // failure here (e.g. migration 0020 not applied yet) must not fail setup.
   let passwordBackupSaved = false;
@@ -245,14 +286,17 @@ export function registerChatIdentity(supabase, userId, password = '') {
 
 async function resetChatIdentityImpl(supabase, userId, password = '') {
   const identity = await createChatIdentity(userId);
-  await saveLocalChatIdentity(userId, identity.privateKey, identity.publicKey);
-  await savePendingRecoveryCode(userId, identity.recoveryCode, identity.publicKey);
+  await stageChatIdentity(userId, identity);
   const { error } = await supabase.rpc('reset_chat_identity', {
     p_public_key: identity.publicKey,
     p_encrypted_private_key: identity.encryptedPrivateKey,
     p_fingerprint: await fingerprintPublicKey(identity.publicKey),
   });
-  if (error) throw new Error(`Could not confirm chat reset: ${error.message}. Refresh before retrying.`);
+  if (error) {
+    if (isDatabaseRejection(error)) await discardStagedChatIdentity(userId, identity.publicKey).catch(() => {});
+    throw new Error(`Could not confirm chat reset: ${error.message}. Refresh before retrying.`);
+  }
+  await promoteStagedChatIdentity(userId, identity.publicKey).catch(() => {});
   // Refresh the password backup for the NEW key so it never points at the
   // dead one; best-effort for the same reason as in registerChatIdentity.
   let passwordBackupSaved = false;
@@ -279,7 +323,8 @@ export function resetChatIdentity(supabase, userId, password = '') {
 // without the student ever opening the Messages page, so classmates can
 // message them from their very first sign-in. Runs silently in the
 // background; the caller treats any failure as "leave chat as it was".
-//   ready   — nothing to do.
+//   ready   — if a password is available, make sure the password backup
+//             exists and opens with it.
 //   restore — a key exists but is locked on this device. Only a password
 //             that is transiently available (fresh password sign-in) may
 //             unlock it via the password backup. On any failure the
@@ -292,7 +337,10 @@ export function resetChatIdentity(supabase, userId, password = '') {
 export function ensureChatIdentity(supabase, userId, password = '') {
   return withIdentityLock(userId, async () => {
     const identity = await loadChatIdentity(supabase, userId);
-    if (identity.status === 'ready') return identity;
+    if (identity.status === 'ready') {
+      await syncPasswordBackup(supabase, userId, identity, password);
+      return identity;
+    }
     if (identity.status === 'restore') {
       if (password) {
         try {
@@ -312,10 +360,6 @@ export async function recoverChatIdentity(supabase, userId, recoveryCode) {
   const privateKey = await restoreChatIdentity(userId, identity.encryptedPrivateKey, recoveryCode, identity.publicKey);
   await saveLocalChatIdentity(userId, privateKey, identity.publicKey);
   return { ...identity, status: 'ready', privateKey };
-}
-
-export async function acknowledgeRecoveryCode(userId) {
-  await clearPendingRecoveryCode(userId);
 }
 
 // edited_at arrives with migration 0023. Until the team applies it, the

@@ -165,6 +165,7 @@ img.avatar{object-fit:cover;background:var(--chip)}.avatar-wrap{position:relativ
 .message-line{display:flex;align-items:center;gap:4px;max-width:94%}
 .message-row.mine .message-line{align-self:flex-end;flex-direction:row-reverse}
 .message-line .message{min-width:0;align-self:auto}
+.message-row .post-edit{width:100%;margin:4px 0}
 .msg-tools{display:inline-flex;align-items:center;gap:2px;opacity:0;transition:opacity .15s ease;flex:none}
 .message-row:hover .msg-tools,.message-row:focus-within .msg-tools,.msg-tools.open{opacity:1}
 @media (hover:none){.msg-tools{opacity:.55}.msg-tools.open{opacity:1}}

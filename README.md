@@ -58,6 +58,7 @@ Notes on recent migrations (each one runs after the one before it):
 - `0022_security_hardening.sql` (after `0021_leave_and_delete_groups.sql`): posts can only be edited through the app's edit function. Blocking also stops follows, likes, comments, selected-audience posts, and group invites between the two students. Adds chat size limits and rate limits: 20 posts or comments a minute, 40 messages a minute, 10 reports an hour.
 - `0024_edit_post_requires_visibility.sql` (after `0023_message_actions.sql`): you can only edit a post you can still see. This stops someone who left a group from widening an old group post to read its comments. No frontend change.
 - `0025_post_edit_efficiency_and_limits.sql`: saving without changes no longer marks a post as edited, recipients are only rewritten when they change, selected-audience posts allow up to 200 recipients, and each student can save up to 30 edits a minute. No frontend change.
+- `0026_edit_privacy_and_blocks.sql`: moving a group reply to another audience removes the message it quotes, and quotes that already left their group are removed. A post can't move into a group its author joined after writing it. Blocked students can't edit old messages or comments to each other, and each student can edit up to 30 messages a minute. To test it, run `supabase/tests/edit_privacy_and_blocks_test.sql`, which rolls itself back.
 
 After `0015`, test with two confirmed school accounts:
 
@@ -104,7 +105,7 @@ Run `npm run build` before deploying. Never put a Supabase secret or service-rol
 
 ## Deploy
 
-1. Apply all migrations through `0025` before deploying the new frontend, since the code depends on them.
+1. Apply all migrations through `0026` before deploying the new frontend, since the code depends on them.
 2. Push to `main`. Vercel builds and deploys automatically. Check that the deploy finished before inviting students.
 3. Test with at least three confirmed school accounts:
    - An unconfirmed or outside email can't read community data.
@@ -122,7 +123,9 @@ Free plans have usage limits, and Vercel Hobby is for personal, non-commercial u
 
 ## Chat security limits
 
-New messages are encrypted in the browser with ECDH, HKDF, and AES-GCM. Supabase stores the encrypted text, sender and recipient IDs, and timestamps. Each private key has an encrypted backup locked by a random recovery code. The code stays in the browser and is never uploaded. Signing out clears the local key.
+New messages are encrypted in the browser with ECDH, HKDF, and AES-GCM. Supabase stores the encrypted text, sender and recipient IDs, and timestamps. Each private key has an encrypted backup locked by a random recovery code. The browser keeps the code until sign-out. A second backup, locked by the account password, holds the key and the code, so signing in with the password can restore chats. The server never receives the code or the key unencrypted.
+
+Signing out removes the key and the code from the browser. If the code may not be backed up yet, the app warns first. After an email password reset, the old password backup can't be opened with the new password. A browser that still holds the code fixes this automatically; otherwise the student needs the recovery code.
 
 If a student loses both the key and the code, they can reset and send new messages but can't read their old ones. The other person can still read their copies, because old public keys are kept.
 
