@@ -1674,6 +1674,12 @@ export default function App() {
     setEditing(true);
   }
   const setField = key => e => setForm(prev => ({ ...prev, [key]: e.target.value }));
+  async function signOut() {
+    const { error: err } = await supabase.auth.signOut();
+    if (err) setError(err.message);
+    else { signInPasswordRef.current = ''; await clearLocalChatIdentity(userId).catch(() => {}); }
+  }
+
   async function saveProfile(e) {
     e.preventDefault(); setError('');
     if (!form.display_name.trim()) { setError(t('errSignupFields')); return; }
@@ -1872,7 +1878,7 @@ export default function App() {
           </div>
           <div className="profile-actions">
             {isMe
-              ? <>{!editing && <button className="secondary" onClick={startEdit}><Pencil size={16}/> {t('editProfile')}</button>}{!changingPassword && <button className="secondary" onClick={() => setChangingPassword(true)}><KeyRound size={16}/> {t('changePassword')}</button>}</>
+              ? <>{!editing && <button className="secondary" onClick={startEdit}><Pencil size={16}/> {t('editProfile')}</button>}{!changingPassword && <button className="secondary" onClick={() => setChangingPassword(true)}><KeyRound size={16}/> {t('changePassword')}</button>}<button className="secondary" onClick={signOut}><LogOut size={16}/> {t('signOut')}</button></>
               : <><button className={followingIds.has(p.id) ? 'secondary' : 'primary'} disabled={busy !== ''} onClick={() => toggleFollow(p.id)}>{followingIds.has(p.id) ? <UserCheck size={16}/> : <UserPlus size={16}/>} {followingIds.has(p.id) ? t('following') : t('follow')}</button><button className="secondary" onClick={() => openConversation(p)}><Mail size={16}/> {t('message')}</button></>}
           </div>
         </div>
@@ -2022,7 +2028,7 @@ export default function App() {
         const current = id === 'profile' ? tab === 'profile' && viewProfileId === userId : tab === id;
         return <button key={id} className={`nav-link ${current ? 'selected' : ''}`} aria-current={current ? 'page' : undefined} onClick={() => (id === 'profile' ? openProfile(userId) : setTab(id))}><Icon size={20}/>{navTitles[id]}{badges[id] > 0 && <span className="badge" aria-label={t('newCount', { n: badges[id] })}>{badgeText(badges[id])}</span>}</button>;
       })}</nav>
-      <div className="sidebar-bottom"><div className="prefs"><LangToggle t={t} lang={lang} onChange={changeLang}/><ThemeToggle t={t} theme={theme} onToggle={toggleTheme}/></div><div className="account-row"><button type="button" className="account" onClick={() => openProfile(userId)} title={t('viewProfile')}><Avatar profile={mine}/><div><strong><Name profile={mine}/></strong><small translate="no">@{mine?.handle || '...'}</small></div></button><button className="icon-button" aria-label={t('signOut')} title={t('signOut')} onClick={async () => { const { error: err } = await supabase.auth.signOut(); if (err) setError(err.message); else { signInPasswordRef.current = ''; await clearLocalChatIdentity(userId).catch(() => {}); } }}><LogOut size={18}/></button></div></div>
+      <div className="sidebar-bottom"><div className="prefs"><LangToggle t={t} lang={lang} onChange={changeLang}/><ThemeToggle t={t} theme={theme} onToggle={toggleTheme}/></div><div className="account-row"><button type="button" className="account" onClick={() => openProfile(userId)} title={t('viewProfile')}><Avatar profile={mine}/><div><strong><Name profile={mine}/></strong><small translate="no">@{mine?.handle || '...'}</small></div></button><button className="icon-button" aria-label={t('signOut')} title={t('signOut')} onClick={signOut}><LogOut size={18}/></button></div></div>
     </aside>
     <main className="main-panel">
       <header className="main-header"><div><p className="eyebrow">{t('yourCommunity')}</p><h1>{viewingOther ? <Name profile={profileMap.get(viewProfileId) || profileView.data}/> : navTitles[tab]}</h1></div>{tab === 'feed' && !viewingOther && <div className="home-magic" role="img" aria-label="A paper plane carries messages between the Gaigo and IT College logos">
