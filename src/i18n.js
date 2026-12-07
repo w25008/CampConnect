@@ -59,6 +59,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: 'Post options',
     messageOptions: 'Message options',
+    reactToMessage: 'React to message',
     editPost: 'Edit post',
     edited: 'edited',
     imagesLimit: 'You can add up to {n} images per post.',
@@ -465,6 +466,7 @@ const STRINGS = {
     errCommentSetup: 'コメントの画像・編集にはデータベースの更新が必要です。以前のマイグレーションの後に、supabase/migrations/0019_comment_media_and_editing.sql を適用してもらってください。',
     postOptions: '投稿のオプション',
     messageOptions: 'メッセージのオプション',
+    reactToMessage: 'メッセージにリアクション',
     editPost: '投稿を編集',
     edited: '編集済み',
     imagesLimit: '1つの投稿に追加できる画像は{n}枚までです。',
@@ -754,6 +756,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "ပို့စ်ရွေးချယ်စရာများ",
     messageOptions: "မက်ဆေ့ဂျ် ရွေးချယ်စရာများ",
+    reactToMessage: 'မက်ဆေ့ချ်ကို reaction ပေးရန်',
     editPost: "ပို့စ်ပြင်ရန်",
     edited: "ပြင်ဆင်ပြီး",
     imagesLimit: "ပို့စ်တစ်ခုတွင် ပုံ {n} ပုံအထိ ထည့်နိုင်သည်။",
@@ -1107,6 +1110,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "Tùy chọn bài viết",
     messageOptions: "Tùy chọn tin nhắn",
+    reactToMessage: 'Bày tỏ cảm xúc với tin nhắn',
     editPost: "Chỉnh sửa bài viết",
     edited: "đã chỉnh sửa",
     imagesLimit: "Bạn có thể thêm tối đa {n} hình ảnh cho mỗi bài viết.",
@@ -1460,6 +1464,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "ตัวเลือกโพสต์",
     messageOptions: "ตัวเลือกข้อความ",
+    reactToMessage: 'แสดงความรู้สึกต่อข้อความ',
     editPost: "แก้ไขโพสต์",
     edited: "แก้ไขแล้ว",
     imagesLimit: "คุณสามารถเพิ่มรูปภาพได้สูงสุด {n} รูปต่อโพสต์",
@@ -1799,6 +1804,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "Opsi postingan",
     messageOptions: "Opsi pesan",
+    reactToMessage: 'Beri reaksi pada pesan',
     editPost: "Edit postingan",
     edited: "diedit",
     imagesLimit: "Anda dapat menambahkan hingga {n} gambar per postingan.",
@@ -2138,6 +2144,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "Mga opsyon sa post",
     messageOptions: "Mga opsyon sa mensahe",
+    reactToMessage: 'Mag-react sa mensahe',
     editPost: "I-edit ang post",
     edited: "na-edit",
     imagesLimit: "Maaari kang magdagdag ng hanggang {n} larawan bawat post.",
@@ -2477,6 +2484,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "ជម្រើសការបង្ហោះ",
     messageOptions: "ជម្រើសសារ",
+    reactToMessage: 'ប្រតិកម្មទៅសារ',
     editPost: "កែសម្រួលការបង្ហោះ",
     edited: "បានកែសម្រួល",
     imagesLimit: "អ្នកអាចបន្ថែមរូបភាពបានរហូតដល់ {n} ក្នុងមួយការបង្ហោះ។",
@@ -2816,6 +2824,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "ຕົວເລືອກໂພສ",
     messageOptions: "ຕົວເລືອກຂໍ້ຄວາມ",
+    reactToMessage: 'ສະແດງຄວາມຮູ້ສຶກຕໍ່ຂໍ້ຄວາມ',
     editPost: "ແກ້ໄຂໂພສ",
     edited: "ແກ້ໄຂແລ້ວ",
     imagesLimit: "ເຈົ້າສາມາດເພີ່ມຮູບພາບໄດ້ສູງສຸດ {n} ຮູບຕໍ່ໂພສ.",
@@ -3155,6 +3164,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "帖子选项",
     messageOptions: "消息选项",
+    reactToMessage: '对消息作出反应',
     editPost: "编辑帖子",
     edited: "已编辑",
     imagesLimit: "每篇帖子最多可添加 {n} 张图片。",
@@ -3494,6 +3504,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "貼文選項",
     messageOptions: "訊息選項",
+    reactToMessage: '對訊息作出反應',
     editPost: "編輯貼文",
     edited: "已編輯",
     imagesLimit: "每篇貼文最多可新增 {n} 張圖片。",
@@ -3833,6 +3844,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "게시물 옵션",
     messageOptions: "메시지 옵션",
+    reactToMessage: '메시지에 반응하기',
     editPost: "게시물 편집",
     edited: "편집됨",
     imagesLimit: "게시물당 최대 {n}개의 이미지를 추가할 수 있습니다.",
@@ -4172,6 +4184,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "Нийтлэлийн сонголтууд",
     messageOptions: "Мессежийн сонголтууд",
+    reactToMessage: 'Мессежид хариу үзүүлэх',
     editPost: "Нийтлэл засах",
     edited: "зассан",
     imagesLimit: "Та нийтлэл бүрт {n} хүртэл зураг нэмж болно.",
@@ -4511,6 +4524,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "पोस्ट विकल्पहरू",
     messageOptions: "सन्देश विकल्पहरू",
+    reactToMessage: 'सन्देशमा प्रतिक्रिया दिनुहोस्',
     editPost: "पोस्ट सम्पादन गर्नुहोस्",
     edited: "सम्पादन गरिएको",
     imagesLimit: "तपाईं प्रति पोस्ट {n} वटासम्म तस्बिरहरू थप्न सक्नुहुन्छ।",
@@ -4850,6 +4864,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "पोस्ट विकल्प",
     messageOptions: "संदेश विकल्प",
+    reactToMessage: 'संदेश पर प्रतिक्रिया दें',
     editPost: "पोस्ट संपादित करें",
     edited: "संपादित",
     imagesLimit: "आप प्रति पोस्ट अधिकतम {n} छवियां जोड़ सकते हैं।",
@@ -5189,6 +5204,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "পোস্টের বিকল্প",
     messageOptions: "বার্তা বিকল্প",
+    reactToMessage: 'বার্তায় প্রতিক্রিয়া জানান',
     editPost: "পোস্ট সম্পাদনা করুন",
     edited: "সম্পাদিত",
     imagesLimit: "আপনি প্রতি পোস্টে সর্বোচ্চ {n}টি ছবি যোগ করতে পারবেন।",
@@ -5528,6 +5544,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "පළ කිරීමේ විකල්ප",
     messageOptions: "පණිවිඩ විකල්ප",
+    reactToMessage: 'පණිවිඩයට ප්‍රතිචාර දක්වන්න',
     editPost: "පළ කිරීම සංස්කරණය කරන්න",
     edited: "සංස්කරණය කළා",
     imagesLimit: "ඔබට එක් පළ කිරීමකට රූප {n}ක් දක්වා එක් කළ හැක.",
@@ -5867,6 +5884,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "پوسٹ کے اختیارات",
     messageOptions: "پیغام کے اختیارات",
+    reactToMessage: 'پیغام پر ردعمل دیں',
     editPost: "پوسٹ میں ترمیم کریں",
     edited: "ترمیم شدہ",
     imagesLimit: "آپ فی پوسٹ زیادہ سے زیادہ {n} تصاویر شامل کر سکتے ہیں۔",
@@ -6206,6 +6224,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "Opciones de la publicación",
     messageOptions: "Opciones del mensaje",
+    reactToMessage: 'Reaccionar al mensaje',
     editPost: "Editar publicación",
     edited: "editado",
     imagesLimit: "Puedes añadir hasta {n} imágenes por publicación.",
@@ -6545,6 +6564,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "Opções da publicação",
     messageOptions: "Opções da mensagem",
+    reactToMessage: 'Reagir à mensagem',
     editPost: "Editar publicação",
     edited: "editado",
     imagesLimit: "Você pode adicionar até {n} imagens por publicação.",
@@ -6884,6 +6904,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "Options de la publication",
     messageOptions: "Options du message",
+    reactToMessage: 'Réagir au message',
     editPost: "Modifier la publication",
     edited: "modifié",
     imagesLimit: "Vous pouvez ajouter jusqu'à {n} images par publication.",
@@ -7223,6 +7244,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "Параметры публикации",
     messageOptions: "Параметры сообщения",
+    reactToMessage: 'Отреагировать на сообщение',
     editPost: "Редактировать публикацию",
     edited: "изменено",
     imagesLimit: "Вы можете добавить до {n} изображений в публикацию.",
@@ -7562,6 +7584,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "خيارات المنشور",
     messageOptions: "خيارات الرسالة",
+    reactToMessage: 'التفاعل مع الرسالة',
     editPost: "تعديل المنشور",
     edited: "تم التعديل",
     imagesLimit: "يمكنك إضافة حتى {n} صور لكل منشور.",
