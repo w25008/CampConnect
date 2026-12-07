@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Heart, MessageCircle, Send, Trash2, UserPlus, UserCheck, Home, Users, Mail, LogOut, RefreshCw, Search, Sparkles, Bell, Sun, Moon, User, Pencil, GraduationCap, BookOpen, Cake, MapPin, Calendar, Camera, ImagePlus, X, MoreHorizontal, Info, Plus, Flag, ChevronLeft, ChevronRight, Share2, Link, ArrowLeft, Check, CheckCheck, Shield, UsersRound, Bookmark, FolderInput, Folder, KeyRound, Reply, Forward, Smile, Copy } from 'lucide-react';
+import { Heart, MessageCircle, Send, Trash2, UserPlus, UserCheck, Home, Users, Mail, LogOut, RefreshCw, Search, Sparkles, Bell, Sun, Moon, User, Pencil, GraduationCap, BookOpen, Cake, MapPin, Calendar, Camera, ImagePlus, X, MoreHorizontal, Info, Plus, Flag, ChevronLeft, ChevronRight, Share2, Link, ArrowLeft, Check, CheckCheck, Shield, UsersRound, Bookmark, FolderInput, Folder, KeyRound, Reply, Forward, Smile } from 'lucide-react';
 import { supabase, openedFromRecoveryLink } from './lib/supabase.js';
 import { loadChatIdentity, registerChatIdentity, recoverChatIdentity, resetChatIdentity, loadEncryptedConversation, sendEncryptedMessage, editEncryptedMessage, deleteEncryptedMessage, getRecipientChatKey, recoverChatIdentityWithPassword, passwordBackupStatus, refreshPasswordBackupAfterRestore, createPasswordBackupFromCode, rewrapPasswordBackup, revealRecoveryCode, ensureChatIdentity, PasswordBackupError, MessageActionsSetupError } from './lib/chatApi.js';
 import { clearLocalChatIdentity, hasUnsavedRecoveryCode } from './lib/e2ee.js';
@@ -19,8 +19,6 @@ import { pushState, enablePush, disablePush, refreshPush, needsHomeScreen } from
 import { REACTION_EMOJIS, reactionKey, groupReactions, applyReactionToggle, loadReactions, saveReactionToggle, isReactionsSetupError } from './lib/reactions.js';
 
 const MAX_POST = 500;
-// A message menu can open below the visible part of the chat: bring it into view.
-const revealMenu = el => el?.scrollIntoView({ block: 'nearest' });
 const MAX_COMMENT = 300;
 const MAX_MESSAGE = 1000;
 const MAX_IMAGES = 4; // per post (enforced in supabase/migrations/0006_post_editing.sql)
@@ -304,7 +302,6 @@ export default function App() {
   const [groupView, setGroupView] = useState('list'); // phones show the list or one thread
   const [showGroupInfo, setShowGroupInfo] = useState(false);
   const threadRef = useRef(null);
-  const dmListRef = useRef(null);
   const [groupName, setGroupName] = useState('');
   const [memberQuery, setMemberQuery] = useState('');
   const [memberMatches, setMemberMatches] = useState([]);
@@ -361,13 +358,7 @@ export default function App() {
     document.addEventListener('click', close);
     return () => document.removeEventListener('click', close);
   }, [reactPicker]);
-  const pressType = useRef('mouse');
-  const startLongPress = (e, key) => {
-    cancelLongPress(); pressType.current = e.pointerType;
-    if (e.pointerType !== 'mouse') longPressTimer.current = setTimeout(() => { setMenuPost(key); if (reactionsReady) setReactPicker(key); }, 450);
-  };
-  // Touch gets our menu instead of the browser's; a mouse keeps its right-click menu.
-  const blockTouchMenu = e => { if (pressType.current !== 'mouse') e.preventDefault(); };
+  const startLongPress = (key) => { cancelLongPress(); longPressTimer.current = setTimeout(() => { setMenuPost(key); if (reactionsReady) setReactPicker(key); }, 450); };
   const refreshReactions = async (kind, ids) => {
     try {
       const { byKey, setupMissing } = await loadReactions(supabase, kind, ids);
@@ -397,7 +388,7 @@ export default function App() {
     const key = reactionKey(kind, messageId);
     return <span className="msg-menu-wrap">
       <button type="button" className="icon-button" disabled={busy !== ''} aria-label={t('reactToMessage')} title={t('reactToMessage')} aria-haspopup="true" aria-expanded={reactPicker === key} onClick={e => { e.stopPropagation(); setReactPicker(reactPicker === key ? '' : key); }}><Smile size={15}/></button>
-      {reactPicker === key && <span ref={revealMenu} className="reaction-picker panel" role="group" aria-label={t('reactToMessage')} onClick={e => e.stopPropagation()}>
+      {reactPicker === key && <span className="reaction-picker panel" role="group" aria-label={t('reactToMessage')} onClick={e => e.stopPropagation()}>
         {REACTION_EMOJIS.map(emoji => <button key={emoji} type="button" aria-label={`${t('reactToMessage')} ${emoji}`} onClick={() => toggleReaction(kind, messageId, emoji)}>{emoji}</button>)}
       </span>}
     </span>;
@@ -1595,8 +1586,21 @@ export default function App() {
     try {
       const identity = await recoverChatIdentityWithPassword(supabase, userId, restorePassword);
       if (!identity) { setPwRestoreError(t('noPasswordBackup')); return; }
-      signInPasswordRef.current = restorePassword;
-      setChatIdentity(identity); setRestorePassword(''); setPwBackup('current');
+      // The typed password may be the one from before an account-password
+      // change: it opened the backup, but the backup must not stay locked
+      // to it. When this session knows the current sign-in password (already
+      // verified by Supabase auth) and it differs, re-wrap the backup under
+      // it so the next device accepts the new password. Never replace the
+      // known current password with the older typed one.
+      const signInPassword = signInPasswordRef.current;
+      let backupOpensWithCurrent = !signInPassword || signInPassword === restorePassword;
+      if (signInPassword && signInPassword !== restorePassword) {
+        backupOpensWithCurrent = await refreshPasswordBackupAfterRestore(
+          supabase, userId, identity, signInPassword, identity.recoveryCode);
+      }
+      if (!signInPassword) signInPasswordRef.current = restorePassword;
+      setChatIdentity(identity); setRestorePassword('');
+      if (backupOpensWithCurrent) setPwBackup('current');
     } catch (err) {
       // A wrong password must only show the localized hint — the recovery
       // code form below stays untouched and fully usable.
@@ -1697,17 +1701,17 @@ export default function App() {
       return u.origin === window.location.origin && u.pathname === window.location.pathname ? u.searchParams.get('post') : null;
     } catch { return null; }
   };
-  async function copyText(text, done) {
+  async function copyPostLink(post) {
     setMenuPost('');
-    try { await navigator.clipboard.writeText(text); }
+    const link = postLink(post.id);
+    try { await navigator.clipboard.writeText(link); }
     catch {
       // Older or locked-down browsers: fall back to a hidden text box.
-      const box = Object.assign(document.createElement('textarea'), { value: text });
+      const box = Object.assign(document.createElement('textarea'), { value: link });
       document.body.append(box); box.select(); document.execCommand('copy'); box.remove();
     }
-    setFlash(done);
+    setFlash(t('linkCopied'));
   }
-  const copyPostLink = post => copyText(postLink(post.id), t('linkCopied'));
   async function nativeShare(post) {
     setMenuPost('');
     try { await navigator.share({ title: 'CampConnect', text: post.body ? snip(post.body, 100) : t('sharedPostIntro'), url: postLink(post.id) }); }
@@ -1740,38 +1744,13 @@ export default function App() {
     loadFocusPost(id);
   }
   // Opening a shared link (…?post=<id>) shows that post once signed in.
-  // Otherwise a reload goes back to the page you were on: it is remembered for
-  // this browser tab only (sessionStorage), and only for the student who opened it.
-  const viewRestored = useRef(false);
   useEffect(() => {
-    if (!userId || viewRestored.current) return;
-    viewRestored.current = true;
+    if (!userId) return;
     const id = new URLSearchParams(window.location.search).get('post');
-    if (id) {
-      window.history.replaceState(null, '', window.location.pathname);
-      openPost(id);
-      return;
-    }
-    let saved = null;
-    try { saved = JSON.parse(sessionStorage.getItem('campconnect-view') || 'null'); } catch { /* ignore */ }
-    if (!saved || saved.user !== userId) return;
-    if (saved.tab === 'post' && saved.post) openPost(saved.post);
-    else if (saved.tab === 'profile' && saved.profile) openProfile(saved.profile);
-    else if (['feed', 'saved', 'notifications', 'people', 'groups', 'messages'].includes(saved.tab)) {
-      if (saved.tab === 'messages' && saved.recipient) setRecipient(saved.recipient);
-      if (saved.tab === 'groups' && saved.group) { setActiveGroup(saved.group); setGroupView('thread'); }
-      setTab(saved.tab);
-    }
+    if (!id) return;
+    window.history.replaceState(null, '', window.location.pathname);
+    openPost(id);
   }, [userId]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (!userId || !viewRestored.current) return;
-    try {
-      sessionStorage.setItem('campconnect-view', JSON.stringify({
-        user: userId, tab, post: focusPost.id, profile: viewProfileId, recipient,
-        group: groupView === 'thread' ? activeGroup : '',
-      }));
-    } catch { /* storage blocked: a reload just opens Home */ }
-  }, [userId, tab, focusPost.id, viewProfileId, recipient, activeGroup, groupView]);
   // Message text with clickable links; links to a CampConnect post open it here.
   function renderMessageBody(body) {
     return body.split(/(https?:\/\/[^\s]+)/g).map((part, i) => {
@@ -2172,11 +2151,6 @@ export default function App() {
       historyScroll.current = null;
     } else el.scrollTop = el.scrollHeight;
   }, [currentGroupId, groupPosts.length, tab, groupView]);
-  // Direct chats open at, and follow, the newest message.
-  const lastMessageId = messages[messages.length - 1]?.id;
-  useEffect(() => {
-    if (dmListRef.current) dmListRef.current.scrollTop = dmListRef.current.scrollHeight;
-  }, [recipient, lastMessageId, tab]);
   const currentGroupMembers = currentGroup ? groupMembers.filter(member => member.group_id === currentGroup.id) : [];
   const viewingOther = tab === 'profile' && viewProfileId && viewProfileId !== userId;
   // "Sent" / "Seen" is shown under my most recent message only, like most chat apps.
@@ -2203,7 +2177,7 @@ export default function App() {
       <nav aria-label={t('mainNav')}>{[['feed', Home], ['notifications', Bell], ['people', Users], ['groups', UsersRound], ['messages', Mail], ['saved', Bookmark], ['profile', User]].map(([id, Icon]) => {
         // "Profile" in the menu means my own profile; viewing someone else's highlights nothing.
         const current = id === 'profile' ? tab === 'profile' && viewProfileId === userId : tab === id;
-        return <button key={id} title={navTitles[id]} className={`nav-link ${current ? 'selected' : ''}`} aria-current={current ? 'page' : undefined} onClick={() => (id === 'profile' ? openProfile(userId) : setTab(id))}><Icon size={20}/><span className="nav-label">{navTitles[id]}</span>{badges[id] > 0 && <span className="badge" aria-label={t('newCount', { n: badges[id] })}>{badgeText(badges[id])}</span>}</button>;
+        return <button key={id} className={`nav-link ${current ? 'selected' : ''}`} aria-current={current ? 'page' : undefined} onClick={() => (id === 'profile' ? openProfile(userId) : setTab(id))}><Icon size={20}/>{navTitles[id]}{badges[id] > 0 && <span className="badge" aria-label={t('newCount', { n: badges[id] })}>{badgeText(badges[id])}</span>}</button>;
       })}</nav>
       <div className="sidebar-bottom"><div className="prefs"><LangToggle t={t} lang={lang} onChange={changeLang}/><ThemeToggle t={t} theme={theme} onToggle={toggleTheme}/></div><div className="account-row"><button type="button" className="account" onClick={() => openProfile(userId)} title={t('viewProfile')}><Avatar profile={mine}/><div><strong><Name profile={mine}/></strong><small translate="no">@{mine?.handle || '...'}</small></div></button><button className="icon-button" aria-label={t('signOut')} title={t('signOut')} onClick={signOut}><LogOut size={18}/></button></div></div>
     </aside>
@@ -2311,15 +2285,14 @@ export default function App() {
               {groupPosts.map(post => { const mine = post.author_id === userId; const author = profileMap.get(post.author_id);
                 return <div key={post.id} className={`message-row ${mine ? 'mine' : ''}`} id={`post-${post.id}`}>
                   {!mine && <small className="group-sender"><Avatar profile={author}/> <Name profile={author}/></small>}
-                  {editingPost?.id === post.id ? renderPostEditForm() : <div className="message-line"><div className={`message ${mine ? 'mine' : ''}`} onPointerDown={e => startLongPress(e, `grp:${post.id}`)} onPointerUp={cancelLongPress} onPointerLeave={cancelLongPress} onPointerMove={cancelLongPress} onContextMenu={blockTouchMenu}>{post.quoted_body && <div className="quote-block"><small><Name profile={profileMap.get(post.quoted_author_id)}/></small><p>{snip(post.quoted_body, 140)}</p></div>}<p>{renderMessageBody(post.body)}</p>{postImagePaths(post).length > 0 && <div className="group-bubble-images">{postImagePaths(post).map(img => <img key={img} src={publicUrl(POST_IMAGE_BUCKET, img)} alt={t('postImageAlt')}/>)}</div>}
+                  {editingPost?.id === post.id ? renderPostEditForm() : <div className="message-line"><div className={`message ${mine ? 'mine' : ''}`} onPointerDown={() => startLongPress(`grp:${post.id}`)} onPointerUp={cancelLongPress} onPointerLeave={cancelLongPress} onPointerMove={cancelLongPress} onContextMenu={e => e.preventDefault()}>{post.quoted_body && <div className="quote-block"><small><Name profile={profileMap.get(post.quoted_author_id)}/></small><p>{snip(post.quoted_body, 140)}</p></div>}<p>{renderMessageBody(post.body)}</p>{postImagePaths(post).length > 0 && <div className="group-bubble-images">{postImagePaths(post).map(img => <img key={img} src={publicUrl(POST_IMAGE_BUCKET, img)} alt={t('postImageAlt')}/>)}</div>}
                     <small>{when(post.created_at)}{post.edited_at && ` · ${t('edited')}`}</small></div>
-                  <span className={`msg-tools ${[menuPost, reactPicker].includes(`grp:${post.id}`) ? 'open' : ''}`}>
+                  <span className={`msg-tools ${menuPost === `grp:${post.id}` ? 'open' : ''}`}>
                     {renderReactButton('grp', post.id)}
                     <button type="button" className="icon-button" aria-label={t('reply')} title={t('reply')} disabled={busy !== ''} onClick={() => setBoardReply(post)}><Reply size={15}/></button>
                     <span className="msg-menu-wrap">
                       <button type="button" className="icon-button" aria-label={t('messageOptions')} title={t('messageOptions')} aria-haspopup="menu" aria-expanded={menuPost === `grp:${post.id}`} disabled={busy !== ''} onClick={e => { e.stopPropagation(); setMenuPost(menuPost === `grp:${post.id}` ? '' : `grp:${post.id}`); }}><MoreHorizontal size={15}/></button>
-                      {menuPost === `grp:${post.id}` && <div className="menu panel msg-menu" role="menu" ref={revealMenu}>
-                        {post.body && <button role="menuitem" onClick={() => copyText(post.body, t('codeCopied'))}><Copy size={16}/> {t('copyMessage')}</button>}
+                      {menuPost === `grp:${post.id}` && <div className="menu panel msg-menu" role="menu">
                         <button role="menuitem" onClick={() => { setMenuPost(''); setForwardState({ text: post.body, membersOnly: true }); setForwardQuery(''); }}><Forward size={16}/> {t('forward')}</button>
                         {mine && <button role="menuitem" onClick={() => { setMenuPost(''); startEditPost(post); }}><Pencil size={16}/> {t('editPost')}</button>}
                         {mine
@@ -2358,10 +2331,10 @@ export default function App() {
         {chatKeyLoading && <div className="empty panel">{t('loadingPrivateChat')}</div>}
         {!chatKeyLoading && !chatIdentity && <div className="empty panel">{t('chatUnavailable')}</div>}
         {!chatKeyLoading && chatIdentity?.status === 'new' && <div className="panel chat-setup"><Shield size={28}/><h2>{t('enablePrivateChat')}</h2><p>{t('enablePrivateChatNote')}</p><button className="primary" disabled={busy !== ''} onClick={enableChat}>{t('createChatKey')}</button></div>}
-        {!chatKeyLoading && chatIdentity?.status === 'restore' && <div className="panel chat-setup"><Shield size={28}/><h2>{t('restorePrivateChat')}</h2><p>{t('restorePrivateChatNote')}</p>{pwBackup === 'current' && <><form onSubmit={restoreChatWithPassword} className="stack-form"><label>{t('password')}<input required type="password" autoComplete="current-password" value={restorePassword} onChange={e => setRestorePassword(e.target.value)}/></label>{pwRestoreError && <p className="error-text" role="alert">{pwRestoreError}</p>}<button className="primary" disabled={busy !== ''}>{busy === 'chat-restore-password' ? t('pleaseWait') : t('restoreWithPassword')}</button></form><p className="muted">{t('restorePasswordHint')}</p></>}{(pwBackup === 'none' || pwBackup === 'stale') && <p className="muted">{t('noPasswordBackup')}</p>}<form onSubmit={restoreChat} className="stack-form"><label>{t('recoveryCode')}<input required value={recoveryInput} onChange={e => setRecoveryInput(e.target.value)} autoComplete="off"/></label><button className="primary" disabled={busy !== ''}>{busy === 'chat-restore' ? t('pleaseWait') : t('restoreChat')}</button></form><div className="reset-chat"><p className="muted">{t('lostRecoveryNote')}</p><button className="secondary" disabled={busy !== ''} onClick={resetChat}>{t('resetChatKey')}</button></div></div>}
+        {!chatKeyLoading && chatIdentity?.status === 'restore' && <div className="panel chat-setup"><Shield size={28}/><h2>{t('restorePrivateChat')}</h2><p>{t('restorePrivateChatNote')}</p>{pwBackup === 'current' && <><form onSubmit={restoreChatWithPassword} className="stack-form"><label>{t('password')}<input required type="password" autoComplete="current-password" value={restorePassword} onChange={e => setRestorePassword(e.target.value)}/></label>{pwRestoreError && <p className="error-text" role="alert">{pwRestoreError}</p>}<button className="primary" disabled={busy !== ''}>{busy === 'chat-restore-password' ? t('pleaseWait') : t('restoreWithPassword')}</button></form><p className="muted">{t('restorePasswordHint')} {t('restorePreviousPasswordHint')}</p></>}{(pwBackup === 'none' || pwBackup === 'stale') && <p className="muted">{t('noPasswordBackup')}</p>}<form onSubmit={restoreChat} className="stack-form"><label>{t('recoveryCode')}<input required value={recoveryInput} onChange={e => setRecoveryInput(e.target.value)} autoComplete="off"/></label><button className="primary" disabled={busy !== ''}>{busy === 'chat-restore' ? t('pleaseWait') : t('restoreChat')}</button></form><div className="reset-chat"><p className="muted">{t('lostRecoveryNote')}</p><button className="secondary" disabled={busy !== ''} onClick={resetChat}>{t('resetChatKey')}</button></div></div>}
         {!chatKeyLoading && chatIdentity?.status === 'ready' && <>
           <div className="chat-security-note"><Shield size={17}/><span>{t('chatSecurityNote')}</span></div>
-          <div className="messages-layout"><div className="contact-list panel"><h2>{t('newConversation')}</h2><p className="muted">{t('chooseMember')}</p>{contacts.map(p => <button key={p.id} className={`contact ${recipient === p.id ? 'selected' : ''}`} onClick={() => { messageRequest.current += 1; setMessages([]); selectRecipient(p.id); }}><Avatar profile={p}/><span><strong><Name profile={p}/></strong><small translate="no">@{p.handle}</small></span>{unreadBySender[p.id] > 0 && <span className="badge" aria-label={t('unreadCount', { n: unreadBySender[p.id] })}>{badgeText(unreadBySender[p.id])}</span>}</button>)}{others.length === 0 && <p className="muted">{t('noMembers')}</p>}</div><section className="conversation panel notranslate" translate="no" aria-label={t('conversation')}>{recipient ? <><div className="conversation-header"><PersonLink {...linkProps(recipient)} className="post-person"><Avatar profile={profileMap.get(recipient)}/><strong><Name profile={profileMap.get(recipient)}/></strong></PersonLink><button className="secondary block-button" disabled={busy !== ''} onClick={toggleBlock}>{blockedIds.includes(recipient) ? t('unblock') : t('block')}</button><button className="icon-button" aria-label={t('refreshMessages')} onClick={loadMessages}><RefreshCw size={17}/></button></div><div className="key-fingerprints">{!recipientFingerprint && <small>{t('contactKeyMissing')}</small>}{recipientFingerprint && recipientKeyChanged && <div className="verify-key key-changed" role="status"><p>{t('contactKeyChanged')}</p><button className="secondary" onClick={acceptRecipientKey}>{t('dismissKeyChange')}</button></div>}{recipientFingerprint && <details className="verify-key"><summary>{verifiedRecipientFingerprint === recipientFingerprint ? <span className="verified-key">{t('contactKeyVerified')}</span> : t('optionalVerify')}</summary><small>{t('yourChatKey')}: <code>{chatIdentity.fingerprint}</code></small><small>{t('contactChatKey')}: <code>{recipientFingerprint}</code></small>{verifiedRecipientFingerprint !== recipientFingerprint && <><p>{t('compareContactKey')}</p><button className="secondary" onClick={verifyRecipientKey}>{t('verifiedContactKey')}</button></>}</details>}</div><div className="message-list" ref={dmListRef} aria-live="polite">{messages.length === 0 && <div className="empty-message">{t('noMessages')}</div>}{messages.map((m, i) => { const mine = m.sender_id === userId; const quotedTarget = m.replyTo ? messages.find(q => q.id === m.replyTo.id) : null; return <div key={m.id} className={`message-row ${mine ? 'mine' : ''}`}><div className="message-line"><div className={`message ${mine ? 'mine' : ''} ${m.failed ? 'message-failed' : ''}`} onPointerDown={e => startLongPress(e, `dm:${m.id}`)} onPointerUp={cancelLongPress} onPointerLeave={cancelLongPress} onPointerMove={cancelLongPress} onContextMenu={blockTouchMenu}>{m.forwarded && <small className="forwarded-label"><Forward size={12}/> {t('forwarded')}</small>}{m.replyTo && <div className="quote-block"><small><Name profile={profileMap.get(m.replyTo.senderId)}/></small><p>{quotedTarget && !quotedTarget.failed ? snip(quotedTarget.text, 140) : (m.replyTo.snippet || t('quotedMessageUnavailable'))}</p></div>}<p>{m.failed ? m.text : renderMessageBody(m.text)}</p>{m.legacy && <small>{t('legacyMessage')}</small>}<small>{when(m.created_at)}{m.edited_at && ` · ${t('edited')}`}</small></div>{!m.failed && <span className={`msg-tools ${[menuPost, reactPicker].includes(`dm:${m.id}`) ? 'open' : ''}`}>{renderReactButton('dm', m.id)}<button type="button" className="icon-button" disabled={busy !== ''} aria-label={t('reply')} title={t('reply')} onClick={() => startReplyMessage(m)}><Reply size={15}/></button><span className="msg-menu-wrap"><button type="button" className="icon-button" disabled={busy !== ''} aria-label={t('messageOptions')} title={t('messageOptions')} aria-haspopup="menu" aria-expanded={menuPost === `dm:${m.id}`} onClick={e => { e.stopPropagation(); setMenuPost(menuPost === `dm:${m.id}` ? '' : `dm:${m.id}`); }}><MoreHorizontal size={15}/></button>{menuPost === `dm:${m.id}` && <div className="menu panel msg-menu" role="menu" ref={revealMenu}><button role="menuitem" onClick={() => copyText(m.text, t('codeCopied'))}><Copy size={16}/> {t('copyMessage')}</button><button role="menuitem" onClick={() => { setMenuPost(''); setForwardState({ text: m.text, membersOnly: false }); setForwardQuery(''); }}><Forward size={16}/> {t('forward')}</button>{mine && m.encryption_version === 1 && <button role="menuitem" onClick={() => { setMenuPost(''); startEditMessage(m); }}><Pencil size={16}/> {t('editMessage')}</button>}{mine && <button role="menuitem" className="danger-text" onClick={() => { setMenuPost(''); askConfirm(t('confirmDeleteMessage'), t('deleteMessage'), () => removeMessage(m)); }}><Trash2 size={16}/> {t('deleteMessage')}</button>}</div>}</span></span>}</div>{!m.failed && renderReactionChips('dm', m.id)}{i === lastMineIndex && 'read_at' in m && <span className={`message-status ${m.read_at ? 'seen' : ''}`}>{m.read_at ? <><CheckCheck size={14}/> {t('seen')} · {new Date(m.read_at).toLocaleTimeString(localeFor(lang), { hour: 'numeric', minute: '2-digit' })}</> : <><Check size={14}/> {t('sent')}</>}</span>}</div>; })}</div>{(replyToMessage || editingMessage) && <div className="quote-banner">{editingMessage ? <Pencil size={14}/> : <Reply size={14}/>}<span className="quote-banner-text">{editingMessage ? <>{t('editMessage')}: {snip(editingMessage.text, 80)}</> : <><strong><Name profile={profileMap.get(replyToMessage.sender_id)}/></strong> {snip(replyToMessage.text, 80)}</>}</span><button type="button" className="icon-button" disabled={busy !== ''} aria-label={t('cancel')} title={t('cancel')} onClick={() => { setReplyToMessage(null); if (editingMessage) { setEditingMessage(null); setMessageText(''); } }}><X size={14}/></button></div>}<form className="message-form" onSubmit={sendMessage}><input aria-label={t('writeMessage')} placeholder={!recipientKey ? t('contactKeyMissing') : t('writeMessage')} maxLength={MAX_MESSAGE} value={messageText} onChange={e => setMessageText(e.target.value)} disabled={!recipientKey || blockedIds.includes(recipient)}/><button className="primary" disabled={busy !== '' || !messageText.trim() || !recipientKey || blockedIds.includes(recipient)} aria-label={t('sendMessage')}><Send size={17}/></button></form></> : <div className="empty-message"><Mail size={28}/><p>{t('selectSomeone')}</p></div>}</section></div>
+          <div className="messages-layout"><div className="contact-list panel"><h2>{t('newConversation')}</h2><p className="muted">{t('chooseMember')}</p>{contacts.map(p => <button key={p.id} className={`contact ${recipient === p.id ? 'selected' : ''}`} onClick={() => { messageRequest.current += 1; setMessages([]); selectRecipient(p.id); }}><Avatar profile={p}/><span><strong><Name profile={p}/></strong><small translate="no">@{p.handle}</small></span>{unreadBySender[p.id] > 0 && <span className="badge" aria-label={t('unreadCount', { n: unreadBySender[p.id] })}>{badgeText(unreadBySender[p.id])}</span>}</button>)}{others.length === 0 && <p className="muted">{t('noMembers')}</p>}</div><section className="conversation panel notranslate" translate="no" aria-label={t('conversation')}>{recipient ? <><div className="conversation-header"><PersonLink {...linkProps(recipient)} className="post-person"><Avatar profile={profileMap.get(recipient)}/><strong><Name profile={profileMap.get(recipient)}/></strong></PersonLink><button className="secondary block-button" disabled={busy !== ''} onClick={toggleBlock}>{blockedIds.includes(recipient) ? t('unblock') : t('block')}</button><button className="icon-button" aria-label={t('refreshMessages')} onClick={loadMessages}><RefreshCw size={17}/></button></div><div className="key-fingerprints"><small>{t('yourChatKey')}: <code>{chatIdentity.fingerprint}</code></small><small>{t('contactChatKey')}: {recipientFingerprint ? <code>{recipientFingerprint}</code> : t('contactKeyMissing')}</small>{recipientFingerprint && recipientKeyChanged && <div className="verify-key key-changed" role="status"><p>{t('contactKeyChanged')}</p><button className="secondary" onClick={acceptRecipientKey}>{t('dismissKeyChange')}</button></div>}{recipientFingerprint && verifiedRecipientFingerprint !== recipientFingerprint && <details className="verify-key"><summary>{t('optionalVerify')}</summary><p>{t('compareContactKey')}</p><button className="secondary" onClick={verifyRecipientKey}>{t('verifiedContactKey')}</button></details>}{recipientFingerprint && verifiedRecipientFingerprint === recipientFingerprint && <small className="verified-key">{t('contactKeyVerified')}</small>}</div><div className="message-list" aria-live="polite">{messages.length === 0 && <div className="empty-message">{t('noMessages')}</div>}{messages.map((m, i) => { const mine = m.sender_id === userId; const quotedTarget = m.replyTo ? messages.find(q => q.id === m.replyTo.id) : null; return <div key={m.id} className={`message-row ${mine ? 'mine' : ''}`}><div className="message-line"><div className={`message ${mine ? 'mine' : ''} ${m.failed ? 'message-failed' : ''}`} onPointerDown={() => startLongPress(`dm:${m.id}`)} onPointerUp={cancelLongPress} onPointerLeave={cancelLongPress} onPointerMove={cancelLongPress} onContextMenu={e => e.preventDefault()}>{m.forwarded && <small className="forwarded-label"><Forward size={12}/> {t('forwarded')}</small>}{m.replyTo && <div className="quote-block"><small><Name profile={profileMap.get(m.replyTo.senderId)}/></small><p>{quotedTarget && !quotedTarget.failed ? snip(quotedTarget.text, 140) : (m.replyTo.snippet || t('quotedMessageUnavailable'))}</p></div>}<p>{m.failed ? m.text : renderMessageBody(m.text)}</p>{m.legacy && <small>{t('legacyMessage')}</small>}<small>{when(m.created_at)}{m.edited_at && ` · ${t('edited')}`}</small></div>{!m.failed && <span className={`msg-tools ${menuPost === `dm:${m.id}` ? 'open' : ''}`}>{renderReactButton('dm', m.id)}<button type="button" className="icon-button" disabled={busy !== ''} aria-label={t('reply')} title={t('reply')} onClick={() => startReplyMessage(m)}><Reply size={15}/></button><span className="msg-menu-wrap"><button type="button" className="icon-button" disabled={busy !== ''} aria-label={t('messageOptions')} title={t('messageOptions')} aria-haspopup="menu" aria-expanded={menuPost === `dm:${m.id}`} onClick={e => { e.stopPropagation(); setMenuPost(menuPost === `dm:${m.id}` ? '' : `dm:${m.id}`); }}><MoreHorizontal size={15}/></button>{menuPost === `dm:${m.id}` && <div className="menu panel msg-menu" role="menu"><button role="menuitem" onClick={() => { setMenuPost(''); setForwardState({ text: m.text, membersOnly: false }); setForwardQuery(''); }}><Forward size={16}/> {t('forward')}</button>{mine && m.encryption_version === 1 && <button role="menuitem" onClick={() => { setMenuPost(''); startEditMessage(m); }}><Pencil size={16}/> {t('editMessage')}</button>}{mine && <button role="menuitem" className="danger-text" onClick={() => { setMenuPost(''); askConfirm(t('confirmDeleteMessage'), t('deleteMessage'), () => removeMessage(m)); }}><Trash2 size={16}/> {t('deleteMessage')}</button>}</div>}</span></span>}</div>{!m.failed && renderReactionChips('dm', m.id)}{i === lastMineIndex && 'read_at' in m && <span className={`message-status ${m.read_at ? 'seen' : ''}`}>{m.read_at ? <><CheckCheck size={14}/> {t('seen')} · {new Date(m.read_at).toLocaleTimeString(localeFor(lang), { hour: 'numeric', minute: '2-digit' })}</> : <><Check size={14}/> {t('sent')}</>}</span>}</div>; })}</div>{(replyToMessage || editingMessage) && <div className="quote-banner">{editingMessage ? <Pencil size={14}/> : <Reply size={14}/>}<span className="quote-banner-text">{editingMessage ? <>{t('editMessage')}: {snip(editingMessage.text, 80)}</> : <><strong><Name profile={profileMap.get(replyToMessage.sender_id)}/></strong> {snip(replyToMessage.text, 80)}</>}</span><button type="button" className="icon-button" disabled={busy !== ''} aria-label={t('cancel')} title={t('cancel')} onClick={() => { setReplyToMessage(null); if (editingMessage) { setEditingMessage(null); setMessageText(''); } }}><X size={14}/></button></div>}<form className="message-form" onSubmit={sendMessage}><input aria-label={t('writeMessage')} placeholder={!recipientKey ? t('contactKeyMissing') : t('writeMessage')} maxLength={MAX_MESSAGE} value={messageText} onChange={e => setMessageText(e.target.value)} disabled={!recipientKey || blockedIds.includes(recipient)}/><button className="primary" disabled={busy !== '' || !messageText.trim() || !recipientKey || blockedIds.includes(recipient)} aria-label={t('sendMessage')}><Send size={17}/></button></form></> : <div className="empty-message"><Mail size={28}/><p>{t('selectSomeone')}</p></div>}</section></div>
         </>}
       </>}
       {tab === 'profile' && renderProfile()}
