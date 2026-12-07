@@ -148,9 +148,12 @@ export async function recoverChatIdentityWithPassword(supabase, userId, password
   const { available, row } = await passwordBackupRow(supabase, userId);
   if (!available || !row) return null;
   if (row.public_key_fingerprint !== identity.fingerprint) return null;
-  const { privateKey } = await unwrapPrivateKey(row, userId, identity.publicKey, password);
+  const { privateKey, recoveryCode } = await unwrapPrivateKey(row, userId, identity.publicKey, password);
   await saveLocalChatIdentity(userId, privateKey, identity.publicKey);
-  return { ...identity, status: 'ready', privateKey, recoveryCode: '' };
+  // Keep the code from a v2 payload: if this password is the one from before
+  // an account-password change, the caller needs it to re-wrap the backup
+  // under the current sign-in password (refreshPasswordBackupAfterRestore).
+  return { ...identity, status: 'ready', privateKey, recoveryCode: recoveryCode || identity.recoveryCode || '' };
 }
 
 // Reveal the recovery code from the Profile page. The caller must check the

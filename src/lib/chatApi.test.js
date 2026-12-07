@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createChatIdentity, clearLocalChatIdentity, hasUnsavedRecoveryCode } from './e2ee.js';
 import { wrapPrivateKey, unwrapPrivateKey } from './keyBackup.js';
-import { ensureChatIdentity, registerChatIdentity, resetChatIdentity, loadChatIdentity, revealRecoveryCode } from './chatApi.js';
+import { ensureChatIdentity, registerChatIdentity, resetChatIdentity, loadChatIdentity, revealRecoveryCode, recoverChatIdentityWithPassword, refreshPasswordBackupAfterRestore, PasswordBackupError } from './chatApi.js';
 
 // e2ee.js persists the local chat key in IndexedDB, which Node does not
 // have. Install a minimal in-memory stand-in before any chatApi call (the
@@ -128,12 +128,12 @@ function createFakeSupabase(userId) {
 
 // Put an existing key on the "server" for an account whose local device
 // copy is gone, i.e. the account loads in 'restore' status.
-async function seedRestorable(sb, userId, { withPasswordBackup = false } = {}) {
+async function seedRestorable(sb, userId, { withPasswordBackup = false, backupPassword = PASSWORD } = {}) {
   const created = await createChatIdentity(userId);
   sb.tables.chat_public_keys.set(userId, { user_id: userId, public_key: created.publicKey });
   sb.tables.chat_key_backups.set(userId, { user_id: userId, encrypted_private_key: created.encryptedPrivateKey });
   if (withPasswordBackup) {
-    const blob = await wrapPrivateKey(created.privateJwk, userId, created.publicKey, PASSWORD, created.recoveryCode);
+    const blob = await wrapPrivateKey(created.privateJwk, userId, created.publicKey, backupPassword, created.recoveryCode);
     sb.tables.chat_password_backups.set(userId, { user_id: userId, ...blob });
   }
   return created;
@@ -261,6 +261,28 @@ test('a backup locked by an old password is rebuilt under the new one', async ()
   const saves = sb.calls.savePasswordBackup;
   await ensureChatIdentity(sb, userId, PASSWORD);
   assert.equal(sb.calls.savePasswordBackup, saves);
+});
+
+test('restoring with the pre-change password re-wraps the backup under the new one', async () => {
+  const userId = '56565656-5656-4565-8565-565656565657';
+  const sb = createFakeSupabase(userId);
+  const created = await seedRestorable(sb, userId, { withPasswordBackup: true, backupPassword: 'old-password' });
+  // New device after an account-password change: the new password cannot
+  // open the backup yet, the previous one can — and must hand back the
+  // recovery code so the caller can re-wrap under the current password.
+  await assert.rejects(recoverChatIdentityWithPassword(sb, userId, PASSWORD), PasswordBackupError);
+  const identity = await recoverChatIdentityWithPassword(sb, userId, 'old-password');
+  assert.equal(identity.status, 'ready');
+  assert.equal(identity.recoveryCode, created.recoveryCode);
+  assert.equal(await refreshPasswordBackupAfterRestore(
+    sb, userId, identity, PASSWORD, identity.recoveryCode), true);
+  // The next device now restores with the new password; the old one is done.
+  await clearLocalChatIdentity(userId);
+  const restored = await recoverChatIdentityWithPassword(sb, userId, PASSWORD);
+  assert.equal(restored.status, 'ready');
+  assert.equal(restored.fingerprint, identity.fingerprint);
+  await clearLocalChatIdentity(userId);
+  await assert.rejects(recoverChatIdentityWithPassword(sb, userId, 'old-password'), PasswordBackupError);
 });
 
 test('revealing the code works when the backup has an old password', async () => {
