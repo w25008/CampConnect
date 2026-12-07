@@ -11,7 +11,7 @@
 -- 4. Post edits are rate limited: 30 a minute per student.
 --
 -- edit_audience_post() was last defined in 0024 and create_audience_post() in
--- 0008. edit_audience_post() is replaced again in 0026; start from the latest
+-- 0008. edit_audience_post() is replaced again in 0027; start from the latest
 -- version for any future change.
 begin;
 

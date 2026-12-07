@@ -58,7 +58,7 @@ Notes on recent migrations (each one runs after the one before it):
 - `0022_security_hardening.sql` (after `0021_leave_and_delete_groups.sql`): posts can only be edited through the app's edit function. Blocking also stops follows, likes, comments, selected-audience posts, and group invites between the two students. Adds chat size limits and rate limits: 20 posts or comments a minute, 40 messages a minute, 10 reports an hour.
 - `0024_edit_post_requires_visibility.sql` (after `0023_message_actions.sql`): you can only edit a post you can still see. This stops someone who left a group from widening an old group post to read its comments. No frontend change.
 - `0025_post_edit_efficiency_and_limits.sql`: saving without changes no longer marks a post as edited, recipients are only rewritten when they change, selected-audience posts allow up to 200 recipients, and each student can save up to 30 edits a minute. No frontend change.
-- `0026_edit_privacy_and_blocks.sql`: moving a group reply to another audience removes the message it quotes, and quotes that already left their group are removed. A post can't move into a group its author joined after writing it. Blocked students can't edit old messages or comments to each other, and each student can edit up to 30 messages a minute. To test it, run `supabase/tests/edit_privacy_and_blocks_test.sql`, which rolls itself back.
+- `0027_edit_privacy_and_blocks.sql`: moving a group reply to another audience removes the message it quotes, and quotes that already left their group are removed. A post can't move into a group its author joined after writing it. Blocked students can't edit old messages or comments to each other, and each student can edit up to 30 messages a minute. To test it, run `supabase/tests/edit_privacy_and_blocks_test.sql`, which rolls itself back.
 
 After `0015`, test with two confirmed school accounts:
 
@@ -105,7 +105,7 @@ Run `npm run build` before deploying. Never put a Supabase secret or service-rol
 
 ## Deploy
 
-1. Apply all migrations through `0026` before deploying the new frontend, since the code depends on them.
+1. Apply all migrations through `0027` before deploying the new frontend, since the code depends on them.
 2. Push to `main`. Vercel builds and deploys automatically. Check that the deploy finished before inviting students.
 3. Test with at least three confirmed school accounts:
    - An unconfirmed or outside email can't read community data.

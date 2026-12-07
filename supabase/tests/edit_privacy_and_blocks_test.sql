@@ -1,4 +1,4 @@
--- Tests for 0026_edit_privacy_and_blocks.sql.
+-- Tests for 0027_edit_privacy_and_blocks.sql.
 -- Run the whole file in the Supabase SQL editor (or psql) as the migration
 -- role. The test always ends by raising an error, so everything it creates is
 -- rolled back. Read the result in the error message: every line should end in

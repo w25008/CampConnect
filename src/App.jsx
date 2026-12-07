@@ -15,6 +15,7 @@ import { translateText } from './lib/translate.js';
 import { initialTheme, saveTheme } from './theme.js';
 import { handleFromEmail } from './username.js';
 import { unlockAudio, playSound } from './sounds.js';
+import { pushState, enablePush, disablePush, refreshPush, needsHomeScreen } from './lib/push.js';
 
 const MAX_POST = 500;
 const MAX_COMMENT = 300;
@@ -358,6 +359,8 @@ export default function App() {
   const [commentQuote, setCommentQuote] = useState({}); // postId -> comment quoted by the next comment
   const [chatIdentity, setChatIdentity] = useState(null);
   const [chatKeyLoading, setChatKeyLoading] = useState(false);
+  const [pushStatus, setPushStatus] = useState('off');
+  const [pushError, setPushError] = useState('');
   const [recoveryInput, setRecoveryInput] = useState('');
   // Profile "show recovery code" flow: the code is never displayed at chat
   // setup time any more; it lives inside the password backup (v2 payload)
@@ -425,6 +428,13 @@ export default function App() {
   const profileRequest = useRef(0);
   useEffect(() => { if (!flash) return undefined; const timer = setTimeout(() => setFlash(''), 3000); return () => clearTimeout(timer); }, [flash]);
   const userId = session?.user?.id;
+  // Push notifications: show this device's state, and keep its saved subscription and language fresh.
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    pushState().then(state => { if (!active) return; setPushStatus(state); if (state === 'on') refreshPush(supabase, lang).catch(() => {}); }).catch(() => {});
+    return () => { active = false; };
+  }, [userId, lang]);
   const messageRequest = useRef(0);
   const communityRequest = useRef(0);
   const communityUser = useRef(userId);
@@ -1705,6 +1715,13 @@ export default function App() {
     setEditing(true);
   }
   const setField = key => e => setForm(prev => ({ ...prev, [key]: e.target.value }));
+  async function togglePush() {
+    setPushError(''); setBusy('push');
+    try { setPushStatus(pushStatus === 'on' ? await disablePush(supabase) : await enablePush(supabase, lang)); }
+    catch { setPushError(t('pushError')); setPushStatus(await pushState().catch(() => 'off')); }
+    finally { setBusy(''); }
+  }
+
   async function saveProfile(e) {
     e.preventDefault(); setError('');
     if (!form.display_name.trim()) { setError(t('errSignupFields')); return; }
@@ -1742,6 +1759,7 @@ export default function App() {
   // first if that could be the only copy.
   async function signOut() {
     const finish = async () => {
+      await disablePush(supabase).catch(() => {}); // stop this device getting the next person's notifications
       const { error: err } = await supabase.auth.signOut();
       if (err) { setError(err.message); return; }
       signInPasswordRef.current = '';
@@ -1780,7 +1798,7 @@ export default function App() {
   // Used by post cards and by the group thread, which draws its own bubbles.
   function renderPostEditForm() {
     // Members can't see posts from before they joined, so a post can't move into
-    // a group its author joined later (0026_edit_privacy_and_blocks.sql).
+    // a group its author joined later (0027_edit_privacy_and_blocks.sql).
     const editGroupChoices = groups.filter(group => group.id === editingPost.groupId || groupMembers.some(member =>
       member.group_id === group.id && member.user_id === userId && Date.parse(member.joined_at) <= Date.parse(editingPost.createdAt)));
     return <form className="post-edit" onSubmit={saveEditPost}>
@@ -1971,6 +1989,14 @@ export default function App() {
         </div>
         <div className="form-actions"><button type="button" className="secondary" onClick={closePasswordForm}>{t('cancel')}</button><button className="primary" disabled={busy !== ''}>{busy === 'password' ? t('saving') : t('savePassword')}</button></div>
       </form>}
+      {isMe && <section className="profile-form panel">
+        <h2><Bell size={18}/> {t('pushTitle')}</h2>
+        <p className="muted">{t('pushNote')}</p>
+        {pushStatus === 'unsupported' ? <p className="muted">{needsHomeScreen() ? t('pushIosHint') : t('pushUnsupported')}</p>
+          : pushStatus === 'blocked' ? <p className="muted">{t('pushBlocked')}</p>
+          : <div className="form-actions">{pushStatus === 'on' && <span className="muted">{t('pushOn')}</span>}<button type="button" className={pushStatus === 'on' ? 'secondary' : 'primary'} disabled={busy !== ''} onClick={togglePush}>{busy === 'push' ? t('pleaseWait') : pushStatus === 'on' ? t('pushDisable') : t('pushEnable')}</button></div>}
+        {pushError && <p className="error-text" role="alert">{pushError}</p>}
+      </section>}
       {isMe && chatIdentity?.status === 'ready' && <section className="profile-form panel">
         <h2>{t('recoveryCode')}</h2>
         <p className="muted">{t('recoveryCodeProfileNote')}</p>
