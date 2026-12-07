@@ -2015,20 +2015,9 @@ export default function App() {
   if (session && recovering) return <><NewPassword t={t} lang={lang} onChangeLang={changeLang} theme={theme} onToggleTheme={toggleTheme} onDone={() => { setRecovering(false); window.history.replaceState(null, '', window.location.pathname); setFlash(t('passwordChanged')); }}/>{notice && <div className="toast" role="status">{notice}</div>}</>;
   if (!session) return <><Auth notify={setNotice} t={t} lang={lang} onChangeLang={changeLang} theme={theme} onToggleTheme={toggleTheme} onSignInPassword={pw => { signInPasswordRef.current = pw; }}/>{notice && <div className="toast" role="status">{notice}</div>}</>;
   return <div className="app-shell">
-    <header className="topbar">
-      <button type="button" className="topbar-brand" onClick={() => setTab('feed')} aria-label="CampConnect"><span className="brand-mark"><GraduationCap size={20}/></span><span className="brand">CampConnect</span></button>
-      <label className="topbar-search"><Search size={18}/><input value={query} onChange={e => { setQuery(e.target.value); if (tab !== 'people') setTab('people'); }} onFocus={() => { if (tab !== 'people') setTab('people'); }} placeholder={t('searchPeople')} aria-label={t('searchPeople')}/></label>
-      <div className="topbar-actions">
-        <div className="prefs topbar-prefs"><LangToggle t={t} lang={lang} onChange={changeLang}/><ThemeToggle t={t} theme={theme} onToggle={toggleTheme}/></div>
-        <button type="button" className="topbar-icon" aria-label={navTitles.messages} title={navTitles.messages} onClick={() => setTab('messages')}><Mail size={20}/>{badges.messages > 0 && <span className="badge topbar-badge" aria-label={t('newCount', { n: badges.messages })}>{badgeText(badges.messages)}</span>}</button>
-        <button type="button" className="topbar-icon" aria-label={navTitles.notifications} title={navTitles.notifications} onClick={() => setTab('notifications')}><Bell size={20}/>{badges.notifications > 0 && <span className="badge topbar-badge" aria-label={t('newCount', { n: badges.notifications })}>{badgeText(badges.notifications)}</span>}</button>
-        <button type="button" className="topbar-avatar" onClick={() => openProfile(userId)} title={t('viewProfile')} aria-label={t('viewProfile')}><Avatar profile={mine}/></button>
-      </div>
-    </header>
-    <div className="shell-body">
     <aside className="sidebar">
-      <button type="button" className="sidebar-profile" onClick={() => openProfile(userId)} title={t('viewProfile')}><Avatar profile={mine}/><span><strong><Name profile={mine}/></strong><small translate="no">@{mine?.handle || '...'}</small></span></button>
-      <nav aria-label={t('mainNav')}>{[['feed', Home], ['people', Users], ['messages', Mail], ['groups', UsersRound], ['saved', Bookmark], ['notifications', Bell], ['profile', User]].map(([id, Icon]) => {
+      <div className="brand">CampConnect</div>
+      <nav aria-label={t('mainNav')}>{[['feed', Home], ['notifications', Bell], ['people', Users], ['groups', UsersRound], ['messages', Mail], ['saved', Bookmark], ['profile', User]].map(([id, Icon]) => {
         // "Profile" in the menu means my own profile; viewing someone else's highlights nothing.
         const current = id === 'profile' ? tab === 'profile' && viewProfileId === userId : tab === id;
         return <button key={id} className={`nav-link ${current ? 'selected' : ''}`} aria-current={current ? 'page' : undefined} onClick={() => (id === 'profile' ? openProfile(userId) : setTab(id))}><Icon size={20}/>{navTitles[id]}{badges[id] > 0 && <span className="badge" aria-label={t('newCount', { n: badges[id] })}>{badgeText(badges[id])}</span>}</button>;
@@ -2051,7 +2040,7 @@ export default function App() {
             {audienceQuery.trim() && <div className="audience-results">{audienceMatches.filter(p => !chosenStudents.some(chosen => chosen.id === p.id)).map(person => <button type="button" key={person.id} onClick={() => { setChosenStudents(prev => [...prev, person]); setAudienceQuery(''); }}><Avatar profile={person}/><span><Name profile={person}/> <small translate="no">@{person.handle}</small></span></button>)}</div>}
           </div>}
           {postAudience === 'group' && <><select aria-label={t('chooseGroup')} value={postGroup} onChange={e => setPostGroup(e.target.value)}><option value="">{t('chooseGroup')}</option>{groups.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}</select>{groups.length === 0 && <small>{t('createGroupFirst')}</small>}</>}
-          {postAudience !== 'school' && <small className="muted">{t('restrictedTextOnly')}</small>}</div>{postImages.length > 0 && <div className="image-previews">{postImages.map((item, i) => <div className="image-preview" key={item.preview}><img src={item.preview} alt=""/><button type="button" className="preview-remove" onClick={() => removePostImage(i)} disabled={busy !== ''} aria-label={t('removeImage')} title={t('removeImage')}><X size={15}/></button></div>)}</div>}<div className="composer-footer"><div className="composer-tools"><button type="button" className="composer-action" disabled={busy !== '' || postAudience !== 'school' || postImages.length >= MAX_IMAGES} onClick={() => postImageInput.current?.click()} aria-label={t('addImage')} title={t('addImage')}><ImagePlus size={18}/> {t('addImage')}</button><input ref={postImageInput} type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden onChange={e => pickImages(e, postImages.length, items => setPostImages(prev => [...prev, ...items]))}/><small>{postAudience === 'school' && `${t('imageCount', { n: postImages.length, max: MAX_IMAGES })} · `}{postText.length}/{MAX_POST}</small></div><button className="primary" disabled={busy !== '' || (!postText.trim() && !postImages.length)}><Send size={16}/> {busy === 'post' ? t('uploading') : t('post')}</button></div></form>
+          {postAudience !== 'school' && <small className="muted">{t('restrictedTextOnly')}</small>}</div>{postImages.length > 0 && <div className="image-previews">{postImages.map((item, i) => <div className="image-preview" key={item.preview}><img src={item.preview} alt=""/><button type="button" className="preview-remove" onClick={() => removePostImage(i)} disabled={busy !== ''} aria-label={t('removeImage')} title={t('removeImage')}><X size={15}/></button></div>)}</div>}<div className="composer-footer"><div className="composer-tools"><button type="button" className="icon-button" disabled={busy !== '' || postAudience !== 'school' || postImages.length >= MAX_IMAGES} onClick={() => postImageInput.current?.click()} aria-label={t('addImage')} title={t('addImage')}><ImagePlus size={20}/></button><input ref={postImageInput} type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden onChange={e => pickImages(e, postImages.length, items => setPostImages(prev => [...prev, ...items]))}/><small>{postAudience === 'school' && `${t('imageCount', { n: postImages.length, max: MAX_IMAGES })} · `}{postText.length}/{MAX_POST}</small></div><button className="primary" disabled={busy !== '' || (!postText.trim() && !postImages.length)}><Send size={16}/> {busy === 'post' ? t('uploading') : t('post')}</button></div></form>
         <div className="section-heading"><h2>{t('latestPosts')}</h2>{loading && <span>{t('loading')}</span>}</div>
         <div className="collection-chips feed-switch" role="group" aria-label={t('latestPosts')}>
           {[['following', t('feedFollowing')], ['everyone', t('feedEveryone')]].map(([id, label]) => <button key={id} type="button" className={`chip ${feedMode === id ? 'active' : ''}`} aria-pressed={feedMode === id} onClick={() => changeFeedMode(id)}>{label}</button>)}
@@ -2195,23 +2184,6 @@ export default function App() {
         {focusPost.loading && !focusPost.post ? <div className="empty panel">{t('loading')}</div> : focusPost.post ? renderPost(focusPost.post) : <div className="empty panel">{t('postNotFound')}</div>}
       </div>}
     </main>
-    <aside className="right-rail">
-      <section className="rail-card panel" aria-label={t('members')}>
-        <h2>{t('members')}</h2>
-        {others.length === 0 && <p className="muted">{t('noMembers')}</p>}
-        {others.slice(0, 6).map(person => <button type="button" key={person.id} className="rail-row" onClick={() => openProfile(person.id)}><Avatar profile={person}/><span><strong><Name profile={person}/></strong><small translate="no">@{person.handle}</small></span></button>)}
-      </section>
-      <section className="rail-card panel" aria-label={t('yourGroups')}>
-        <h2>{t('yourGroups')}</h2>
-        {sortedGroups.length === 0 && <p className="muted">{t('noGroups')}</p>}
-        {sortedGroups.slice(0, 6).map(group => <button type="button" key={group.id} className="rail-row" onClick={() => { setActiveGroup(group.id); setTab('groups'); setGroupView('thread'); }}><Avatar profile={{ display_name: group.name, avatar_path: group.avatar_path }}/><span><strong>{group.name}</strong><small>{t('memberCount', { n: groupMembers.filter(member => member.group_id === group.id).length })}</small></span></button>)}
-      </section>
-    </aside>
-    </div>
-    <nav className="bottom-tabs" aria-label={t('mainNav')}>{[['feed', Home], ['people', Users], ['messages', Mail], ['notifications', Bell], ['profile', User]].map(([id, Icon]) => {
-      const current = id === 'profile' ? tab === 'profile' && viewProfileId === userId : tab === id;
-      return <button key={id} type="button" className={`bottom-tab ${current ? 'selected' : ''}`} aria-current={current ? 'page' : undefined} onClick={() => (id === 'profile' ? openProfile(userId) : setTab(id))}><span className="bottom-tab-icon"><Icon size={22}/>{badges[id] > 0 && <span className="badge bottom-badge" aria-label={t('newCount', { n: badges[id] })}>{badgeText(badges[id])}</span>}</span><span className="bottom-tab-label">{navTitles[id]}</span></button>;
-    })}</nav>
     {flash && <div className="toast" role="status">{flash}</div>}
     {shareTarget && <div className="modal-backdrop" onClick={() => { setShareTarget(null); setShareQuery(''); }}>
       <div className="modal panel share-modal" role="dialog" aria-modal="true" aria-label={t('sendInMessage')} onClick={e => e.stopPropagation()}>
