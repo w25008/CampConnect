@@ -73,6 +73,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: 'Share',
     copyLink: 'Copy link',
+    copyMessage: 'Copy',
     sendInMessage: 'Send in a message',
     shareVia: 'Share via...',
     linkCopied: 'Link copied.',
@@ -479,6 +480,7 @@ const STRINGS = {
     errSavedPostsSetup: '保存した投稿とコレクションにはデータベースの更新が必要です。管理者に、以前のマイグレーション適用後に supabase/migrations/0017_saved_collections.sql を適用してもらってください。',
     share: 'シェア',
     copyLink: 'リンクをコピー',
+    copyMessage: 'コピー',
     sendInMessage: 'メッセージで送る',
     shareVia: '他のアプリでシェア...',
     linkCopied: 'リンクをコピーしました。',
@@ -770,6 +772,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "မျှဝေရန်",
     copyLink: "လင့်ခ်ကူးရန်",
+    copyMessage: 'ကူးရန်',
     sendInMessage: "မက်ဆေ့ချ်ဖြင့် ပို့ရန်",
     shareVia: "မျှဝေရန်...",
     linkCopied: "လင့်ခ်ကို ကူးယူပြီးပါပြီ။",
@@ -1124,6 +1127,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "Chia sẻ",
     copyLink: "Sao chép liên kết",
+    copyMessage: 'Sao chép',
     sendInMessage: "Gửi trong tin nhắn",
     shareVia: "Chia sẻ qua...",
     linkCopied: "Đã sao chép liên kết.",
@@ -1478,6 +1482,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "แชร์",
     copyLink: "คัดลอกลิงก์",
+    copyMessage: 'คัดลอก',
     sendInMessage: "ส่งในข้อความ",
     shareVia: "แชร์ผ่าน...",
     linkCopied: "คัดลอกลิงก์แล้ว",
@@ -1818,6 +1823,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "Bagikan",
     copyLink: "Salin tautan",
+    copyMessage: 'Salin',
     sendInMessage: "Kirim dalam pesan",
     shareVia: "Bagikan melalui...",
     linkCopied: "Tautan disalin.",
@@ -2158,6 +2164,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "Ibahagi",
     copyLink: "Kopyahin ang link",
+    copyMessage: 'Kopyahin',
     sendInMessage: "Ipadala sa mensahe",
     shareVia: "Ibahagi sa pamamagitan ng...",
     linkCopied: "Nakopya ang link.",
@@ -2498,6 +2505,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "ចែករំលែក",
     copyLink: "ចម្លងតំណ",
+    copyMessage: 'ចម្លង',
     sendInMessage: "ផ្ញើក្នុងសារ",
     shareVia: "ចែករំលែកតាមរយៈ...",
     linkCopied: "បានចម្លងតំណ។",
@@ -2838,6 +2846,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "ແບ່ງປັນ",
     copyLink: "ຄັດລອກລິ້ງ",
+    copyMessage: 'ຄັດລອກ',
     sendInMessage: "ສົ່ງໃນຂໍ້ຄວາມ",
     shareVia: "ແບ່ງປັນຜ່ານ...",
     linkCopied: "ຄັດລອກລິ້ງແລ້ວ.",
@@ -3178,6 +3187,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "分享",
     copyLink: "复制链接",
+    copyMessage: '复制',
     sendInMessage: "通过消息发送",
     shareVia: "通过以下方式分享...",
     linkCopied: "链接已复制。",
@@ -3518,6 +3528,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "分享",
     copyLink: "複製連結",
+    copyMessage: '複製',
     sendInMessage: "透過訊息傳送",
     shareVia: "透過以下方式分享...",
     linkCopied: "連結已複製。",
@@ -3858,6 +3869,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "공유",
     copyLink: "링크 복사",
+    copyMessage: '복사',
     sendInMessage: "메시지로 보내기",
     shareVia: "공유 방법...",
     linkCopied: "링크가 복사되었습니다.",
@@ -4198,6 +4210,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "Хуваалцах",
     copyLink: "Холбоос хуулах",
+    copyMessage: 'Хуулах',
     sendInMessage: "Мессежээр илгээх",
     shareVia: "Хуваалцах арга...",
     linkCopied: "Холбоос хуулагдлаа.",
@@ -4538,6 +4551,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "साझा गर्नुहोस्",
     copyLink: "लिङ्क प्रतिलिपि गर्नुहोस्",
+    copyMessage: 'प्रतिलिपि गर्नुहोस्',
     sendInMessage: "सन्देशमा पठाउनुहोस्",
     shareVia: "मार्फत साझा गर्नुहोस्...",
     linkCopied: "लिङ्क प्रतिलिपि भयो।",
@@ -4878,6 +4892,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "साझा करें",
     copyLink: "लिंक कॉपी करें",
+    copyMessage: 'कॉपी करें',
     sendInMessage: "संदेश में भेजें",
     shareVia: "इसके द्वारा साझा करें...",
     linkCopied: "लिंक कॉपी हो गया।",
@@ -5218,6 +5233,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "শেয়ার করুন",
     copyLink: "লিংক কপি করুন",
+    copyMessage: 'কপি করুন',
     sendInMessage: "বার্তায় পাঠান",
     shareVia: "এর মাধ্যমে শেয়ার করুন...",
     linkCopied: "লিংক কপি হয়েছে।",
@@ -5558,6 +5574,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "බෙදාගන්න",
     copyLink: "සබැඳිය පිටපත් කරන්න",
+    copyMessage: 'පිටපත් කරන්න',
     sendInMessage: "පණිවිඩයකින් යවන්න",
     shareVia: "හරහා බෙදාගන්න...",
     linkCopied: "සබැඳිය පිටපත් විය.",
@@ -5898,6 +5915,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "شیئر کریں",
     copyLink: "لنک کاپی کریں",
+    copyMessage: 'کاپی کریں',
     sendInMessage: "پیغام میں بھیجیں",
     shareVia: "کے ذریعے شیئر کریں...",
     linkCopied: "لنک کاپی ہو گیا۔",
@@ -6238,6 +6256,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "Compartir",
     copyLink: "Copiar enlace",
+    copyMessage: 'Copiar',
     sendInMessage: "Enviar en un mensaje",
     shareVia: "Compartir vía...",
     linkCopied: "Enlace copiado.",
@@ -6578,6 +6597,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "Compartilhar",
     copyLink: "Copiar link",
+    copyMessage: 'Copiar',
     sendInMessage: "Enviar em uma mensagem",
     shareVia: "Compartilhar via...",
     linkCopied: "Link copiado.",
@@ -6918,6 +6938,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "Partager",
     copyLink: "Copier le lien",
+    copyMessage: 'Copier',
     sendInMessage: "Envoyer dans un message",
     shareVia: "Partager via...",
     linkCopied: "Lien copié.",
@@ -7258,6 +7279,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "Поделиться",
     copyLink: "Копировать ссылку",
+    copyMessage: 'Копировать',
     sendInMessage: "Отправить в сообщении",
     shareVia: "Поделиться через...",
     linkCopied: "Ссылка скопирована.",
@@ -7598,6 +7620,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "مشاركة",
     copyLink: "نسخ الرابط",
+    copyMessage: 'نسخ',
     sendInMessage: "إرسال في رسالة",
     shareVia: "مشاركة عبر...",
     linkCopied: "تم نسخ الرابط.",
