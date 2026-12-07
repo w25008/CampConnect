@@ -349,22 +349,54 @@ export async function loadLocalChatIdentity(userId, publicKey) {
   return key;
 }
 
+// Sign-out: remove everything this browser holds for the account, meaning the
+// key, the recovery code and any staged identity. Every record name is the
+// account ID, optionally followed by ":<kind>", so one range covers them all.
 export async function clearLocalChatIdentity(userId) {
   assertUserId(userId);
-  await localKeyOperation('readwrite', store => store.delete(userId));
+  await localKeyOperation('readwrite', store => store.delete(IDBKeyRange.bound(userId, `${userId}:\uffff`)));
 }
 
-// Keep a newly issued code locally until the student confirms saving it. This
-// closes the crash window between the server registration and the one-time UI.
+// A newly created identity is staged until the server accepts it, so a rejected
+// registration or reset cannot overwrite the working key and code. Each staged
+// record is named after its key, so two tabs cannot overwrite each other. If
+// the tab closes after the server accepts, the next load promotes the record.
+const stagedId = (userId, fingerprint) => `${userId}:staged:${fingerprint}`;
+
+export async function stageChatIdentity(userId, { privateKey, publicKey, recoveryCode }) {
+  assertUserId(userId);
+  if (fromBase64Url(recoveryCode).length !== 32) throw new Error('Invalid recovery code.');
+  if (!await privateKeyMatchesPublic(privateKey, publicKey)) throw new Error('Local chat key does not match its public key.');
+  const fingerprint = await fingerprintPublicKey(publicKey);
+  await localKeyOperation('readwrite', store => store.put(
+    { privateKey, code: recoveryCode, fingerprint }, stagedId(userId, fingerprint)));
+}
+
+export async function promoteStagedChatIdentity(userId, publicKey) {
+  assertUserId(userId);
+  const fingerprint = await fingerprintPublicKey(publicKey);
+  const staged = await localKeyOperation('readonly', store => store.get(stagedId(userId, fingerprint)));
+  if (!staged) return false;
+  // One transaction: the key and its code change together or not at all.
+  await localKeyOperation('readwrite', store => {
+    store.put({ privateKey: staged.privateKey, fingerprint }, userId);
+    store.put({ code: staged.code, fingerprint }, pendingRecoveryId(userId));
+    return store.delete(stagedId(userId, fingerprint));
+  });
+  return true;
+}
+
+export async function discardStagedChatIdentity(userId, publicKey) {
+  assertUserId(userId);
+  const fingerprint = await fingerprintPublicKey(publicKey);
+  await localKeyOperation('readwrite', store => store.delete(stagedId(userId, fingerprint)));
+}
+
+// The recovery code stays in this browser until sign-out. backedUp records that
+// the code is also inside a password backup the account password can open.
 function pendingRecoveryId(userId) {
   assertUserId(userId);
   return `${userId}:pending-recovery-code`;
-}
-
-export async function savePendingRecoveryCode(userId, code, publicKey) {
-  if (fromBase64Url(code).length !== 32) throw new Error('Invalid recovery code.');
-  const fingerprint = await fingerprintPublicKey(publicKey);
-  await localKeyOperation('readwrite', store => store.put({ code, fingerprint }, pendingRecoveryId(userId)));
 }
 
 export async function loadPendingRecoveryCode(userId, publicKey) {
@@ -373,6 +405,14 @@ export async function loadPendingRecoveryCode(userId, publicKey) {
   return typeof pending.code === 'string' ? pending.code : '';
 }
 
-export async function clearPendingRecoveryCode(userId) {
-  await localKeyOperation('readwrite', store => store.delete(pendingRecoveryId(userId)));
+export async function markRecoveryCodeBackedUp(userId, publicKey, backedUp) {
+  const pending = await localKeyOperation('readonly', store => store.get(pendingRecoveryId(userId)));
+  if (!pending || pending.fingerprint !== await fingerprintPublicKey(publicKey)) return;
+  await localKeyOperation('readwrite', store => store.put({ ...pending, backedUp }, pendingRecoveryId(userId)));
+}
+
+// True when signing out would delete what may be the only copy of the code.
+export async function hasUnsavedRecoveryCode(userId) {
+  const pending = await localKeyOperation('readonly', store => store.get(pendingRecoveryId(userId)));
+  return Boolean(pending?.code) && pending.backedUp !== true;
 }

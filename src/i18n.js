@@ -59,6 +59,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: 'Post options',
     messageOptions: 'Message options',
+    reactToMessage: 'React to message',
     editPost: 'Edit post',
     edited: 'edited',
     imagesLimit: 'You can add up to {n} images per post.',
@@ -72,6 +73,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: 'Share',
     copyLink: 'Copy link',
+    copyMessage: 'Copy',
     sendInMessage: 'Send in a message',
     shareVia: 'Share via...',
     linkCopied: 'Link copied.',
@@ -308,6 +310,7 @@ const STRINGS = {
     saveRecoveryCode: 'Save your recovery code',
     saveRecoveryNote: 'Store this code privately. Anyone with it and your school account could restore your chat key. It will not be shown after you confirm saving it.',
     savedRecoveryCode: 'I saved the code',
+    confirmSignOutNoBackup: 'This browser may hold the only copy of your chat recovery code. If you sign out now, you may lose your old messages. To keep them, cancel, open your profile and choose "Show chat recovery code".',
     showRecoveryCode: 'Show chat recovery code',
     recoveryCodeProfileNote: 'This code restores your encrypted chats on a new device if your password cannot. Anyone with it and your school account could restore your chat key, so keep it private.',
     recoveryCodeNeedsCode: 'Enter your recovery code once to save it inside your password backup — then you can see it here any time with your password.',
@@ -375,6 +378,7 @@ const STRINGS = {
     saveRecoveryCode: '復旧コードを保存してください',
     saveRecoveryNote: 'このコードは安全な場所に保存してください。学校アカウントとこのコードを持つ人はチャットの鍵を復元できます。保存を確認すると再表示できません。',
     savedRecoveryCode: 'コードを保存しました',
+    confirmSignOutNoBackup: 'チャット復旧コードは、このブラウザにしか残っていない可能性があります。今ログアウトすると、過去のメッセージを読めなくなることがあります。残すには、キャンセルしてプロフィールの「チャット復旧コードを表示」を選んでください。',
     showRecoveryCode: 'チャット復旧コードを表示',
     recoveryCodeProfileNote: 'このコードは、パスワードで復元できないときに新しい端末で暗号化チャットを復元するためのものです。学校のアカウントとこのコードがあれば復元できてしまうため、秘密にしてください。',
     recoveryCodeNeedsCode: '復旧コードを一度入力すると、パスワードバックアップの中に保存され、次回からはパスワードでここに表示できます。',
@@ -463,6 +467,7 @@ const STRINGS = {
     errCommentSetup: 'コメントの画像・編集にはデータベースの更新が必要です。以前のマイグレーションの後に、supabase/migrations/0019_comment_media_and_editing.sql を適用してもらってください。',
     postOptions: '投稿のオプション',
     messageOptions: 'メッセージのオプション',
+    reactToMessage: 'メッセージにリアクション',
     editPost: '投稿を編集',
     edited: '編集済み',
     imagesLimit: '1つの投稿に追加できる画像は{n}枚までです。',
@@ -475,6 +480,7 @@ const STRINGS = {
     errSavedPostsSetup: '保存した投稿とコレクションにはデータベースの更新が必要です。管理者に、以前のマイグレーション適用後に supabase/migrations/0017_saved_collections.sql を適用してもらってください。',
     share: 'シェア',
     copyLink: 'リンクをコピー',
+    copyMessage: 'コピー',
     sendInMessage: 'メッセージで送る',
     shareVia: '他のアプリでシェア...',
     linkCopied: 'リンクをコピーしました。',
@@ -752,6 +758,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "ပို့စ်ရွေးချယ်စရာများ",
     messageOptions: "မက်ဆေ့ဂျ် ရွေးချယ်စရာများ",
+    reactToMessage: 'မက်ဆေ့ချ်ကို reaction ပေးရန်',
     editPost: "ပို့စ်ပြင်ရန်",
     edited: "ပြင်ဆင်ပြီး",
     imagesLimit: "ပို့စ်တစ်ခုတွင် ပုံ {n} ပုံအထိ ထည့်နိုင်သည်။",
@@ -765,6 +772,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "မျှဝေရန်",
     copyLink: "လင့်ခ်ကူးရန်",
+    copyMessage: 'ကူးရန်',
     sendInMessage: "မက်ဆေ့ချ်ဖြင့် ပို့ရန်",
     shareVia: "မျှဝေရန်...",
     linkCopied: "လင့်ခ်ကို ကူးယူပြီးပါပြီ။",
@@ -1001,6 +1009,7 @@ const STRINGS = {
     saveRecoveryCode: "သင့်ပြန်လည်ရယူရေးကုဒ်ကို သိမ်းပါ",
     saveRecoveryNote: "ဤကုဒ်ကို လျှို့ဝှက်စွာ သိမ်းဆည်းပါ။ ဤကုဒ်နှင့် သင့်ကျောင်းအကောင့်ရှိသူ မည်သူမဆို သင့်ချတ်ကီးကို ပြန်လည်ရယူနိုင်သည်။ သင်သိမ်းပြီးကြောင်း အတည်ပြုပြီးနောက် ၎င်းကို ပြန်ပြမည်မဟုတ်ပါ။",
     savedRecoveryCode: "ကုဒ်ကို သိမ်းပြီးပါပြီ",
+    confirmSignOutNoBackup: 'သင့်ချတ် ပြန်လည်ရယူရေးကုဒ်သည် ဤဘရောက်ဇာတွင်သာ ရှိနေနိုင်ပါသည်။ ယခုထွက်လျှင် မက်ဆေ့ချ်ဟောင်းများ ဆုံးရှုံးနိုင်ပါသည်။ သိမ်းထားရန် ပယ်ဖျက်ပြီး ပရိုဖိုင်တွင် "ချတ် ပြန်လည်ရယူရေးကုဒ် ပြရန်" ကို ရွေးပါ။',
     showRecoveryCode: 'ချတ် ပြန်လည်ရယူရေးကုဒ် ပြရန်',
     recoveryCodeProfileNote: 'ဒီကုဒ်က စကားဝှက်နဲ့ ပြန်ယူလို့ မရတဲ့ အခါ စက်အသစ်မှာ လျှို့ဝှက်ချတ်တွေ ပြန်ယူဖို့ သုံးတာပါ။ ကျောင်းအကောင့်နဲ့ ဒီကုဒ် ရှိတဲ့ လူက ချတ်သော့ကို ပြန်ယူနိုင်တာမို့ လျှို့ဝှက် သိမ်းထားပါ။',
     recoveryCodeNeedsCode: 'ပြန်လည်ရယူရေးကုဒ်ကို တစ်ခါ ထည့်ပေးရင် စကားဝှက် မိတ္တူထဲမှာ သိမ်းထားပေးမယ် — နောက်ဆို စကားဝှက်နဲ့ ဒီမှာ အချိန်မရွေး ကြည့်လို့ ရမယ်။',
@@ -1104,6 +1113,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "Tùy chọn bài viết",
     messageOptions: "Tùy chọn tin nhắn",
+    reactToMessage: 'Bày tỏ cảm xúc với tin nhắn',
     editPost: "Chỉnh sửa bài viết",
     edited: "đã chỉnh sửa",
     imagesLimit: "Bạn có thể thêm tối đa {n} hình ảnh cho mỗi bài viết.",
@@ -1117,6 +1127,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "Chia sẻ",
     copyLink: "Sao chép liên kết",
+    copyMessage: 'Sao chép',
     sendInMessage: "Gửi trong tin nhắn",
     shareVia: "Chia sẻ qua...",
     linkCopied: "Đã sao chép liên kết.",
@@ -1353,6 +1364,7 @@ const STRINGS = {
     saveRecoveryCode: "Lưu mã khôi phục của bạn",
     saveRecoveryNote: "Lưu trữ mã này một cách riêng tư. Bất kỳ ai có mã này và tài khoản trường của bạn đều có thể khôi phục khóa trò chuyện của bạn. Mã sẽ không hiển thị sau khi bạn xác nhận đã lưu.",
     savedRecoveryCode: "Tôi đã lưu mã",
+    confirmSignOutNoBackup: 'Trình duyệt này có thể đang giữ bản duy nhất của mã khôi phục trò chuyện. Nếu đăng xuất bây giờ, bạn có thể mất các tin nhắn cũ. Để giữ lại, hãy hủy, mở hồ sơ và chọn "Hiện mã khôi phục trò chuyện".',
     showRecoveryCode: 'Hiện mã khôi phục trò chuyện',
     recoveryCodeProfileNote: 'Mã này khôi phục các cuộc trò chuyện đã mã hóa trên thiết bị mới khi mật khẩu không dùng được. Bất kỳ ai có mã này và tài khoản trường của bạn đều có thể khôi phục khóa trò chuyện, vì vậy hãy giữ bí mật.',
     recoveryCodeNeedsCode: 'Nhập mã khôi phục một lần để lưu vào bản sao lưu bằng mật khẩu — sau đó bạn có thể xem tại đây bất cứ lúc nào bằng mật khẩu.',
@@ -1456,6 +1468,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "ตัวเลือกโพสต์",
     messageOptions: "ตัวเลือกข้อความ",
+    reactToMessage: 'แสดงความรู้สึกต่อข้อความ',
     editPost: "แก้ไขโพสต์",
     edited: "แก้ไขแล้ว",
     imagesLimit: "คุณสามารถเพิ่มรูปภาพได้สูงสุด {n} รูปต่อโพสต์",
@@ -1469,6 +1482,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "แชร์",
     copyLink: "คัดลอกลิงก์",
+    copyMessage: 'คัดลอก',
     sendInMessage: "ส่งในข้อความ",
     shareVia: "แชร์ผ่าน...",
     linkCopied: "คัดลอกลิงก์แล้ว",
@@ -1691,6 +1705,7 @@ const STRINGS = {
     saveRecoveryCode: "บันทึกรหัสกู้คืนของคุณ",
     saveRecoveryNote: "เก็บรหัสนี้ไว้เป็นส่วนตัว ใครก็ตามที่มีรหัสนี้และบัญชีโรงเรียนของคุณสามารถกู้คืนคีย์แชทของคุณได้ รหัสจะไม่แสดงอีกหลังจากคุณยืนยันการบันทึก",
     savedRecoveryCode: "ฉันบันทึกรหัสแล้ว",
+    confirmSignOutNoBackup: 'เบราว์เซอร์นี้อาจเก็บรหัสกู้คืนแชทไว้เพียงที่เดียว หากออกจากระบบตอนนี้ คุณอาจสูญเสียข้อความเก่า หากต้องการเก็บไว้ ให้ยกเลิก เปิดโปรไฟล์ แล้วเลือก "แสดงรหัสกู้คืนแชท"',
     showRecoveryCode: 'แสดงรหัสกู้คืนแชท',
     recoveryCodeProfileNote: 'รหัสนี้ใช้กู้คืนแชทที่เข้ารหัสบนอุปกรณ์ใหม่เมื่อใช้รหัสผ่านไม่ได้ ใครก็ตามที่มีรหัสนี้และบัญชีโรงเรียนของคุณสามารถกู้คืนกุญแจแชทได้ โปรดเก็บเป็นความลับ',
     recoveryCodeNeedsCode: 'ป้อนรหัสกู้คืนหนึ่งครั้งเพื่อบันทึกไว้ในข้อมูลสำรองด้วยรหัสผ่าน — หลังจากนั้นคุณสามารถดูได้ที่นี่ทุกเมื่อด้วยรหัสผ่าน',
@@ -1794,6 +1809,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "Opsi postingan",
     messageOptions: "Opsi pesan",
+    reactToMessage: 'Beri reaksi pada pesan',
     editPost: "Edit postingan",
     edited: "diedit",
     imagesLimit: "Anda dapat menambahkan hingga {n} gambar per postingan.",
@@ -1807,6 +1823,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "Bagikan",
     copyLink: "Salin tautan",
+    copyMessage: 'Salin',
     sendInMessage: "Kirim dalam pesan",
     shareVia: "Bagikan melalui...",
     linkCopied: "Tautan disalin.",
@@ -2029,6 +2046,7 @@ const STRINGS = {
     saveRecoveryCode: "Simpan kode pemulihan Anda",
     saveRecoveryNote: "Simpan kode ini secara pribadi. Siapa pun yang memiliki kode ini dan akun sekolah Anda dapat memulihkan kunci obrolan Anda. Kode tidak akan ditampilkan setelah Anda mengonfirmasi penyimpanannya.",
     savedRecoveryCode: "Saya sudah menyimpan kode",
+    confirmSignOutNoBackup: 'Browser ini mungkin menyimpan satu-satunya salinan kode pemulihan obrolan Anda. Jika keluar sekarang, Anda bisa kehilangan pesan lama. Untuk menyimpannya, batalkan, buka profil, lalu pilih "Tampilkan kode pemulihan obrolan".',
     showRecoveryCode: 'Tampilkan kode pemulihan obrolan',
     recoveryCodeProfileNote: 'Kode ini memulihkan obrolan terenkripsi Anda di perangkat baru jika kata sandi tidak bisa. Siapa pun yang memiliki kode ini dan akun sekolah Anda dapat memulihkan kunci obrolan Anda, jadi rahasiakanlah.',
     recoveryCodeNeedsCode: 'Masukkan kode pemulihan sekali untuk menyimpannya di dalam cadangan kata sandi — setelah itu Anda dapat melihatnya di sini kapan saja dengan kata sandi.',
@@ -2132,6 +2150,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "Mga opsyon sa post",
     messageOptions: "Mga opsyon sa mensahe",
+    reactToMessage: 'Mag-react sa mensahe',
     editPost: "I-edit ang post",
     edited: "na-edit",
     imagesLimit: "Maaari kang magdagdag ng hanggang {n} larawan bawat post.",
@@ -2145,6 +2164,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "Ibahagi",
     copyLink: "Kopyahin ang link",
+    copyMessage: 'Kopyahin',
     sendInMessage: "Ipadala sa mensahe",
     shareVia: "Ibahagi sa pamamagitan ng...",
     linkCopied: "Nakopya ang link.",
@@ -2367,6 +2387,7 @@ const STRINGS = {
     saveRecoveryCode: "I-save ang recovery code mo",
     saveRecoveryNote: "Itago nang pribado ang code na ito. Sinumang may nito at ng account mo sa paaralan ay maaaring magbalik ng chat key mo. Hindi na ito ipapakita pagkatapos mong kumpirmahing na-save mo ito.",
     savedRecoveryCode: "Na-save ko ang code",
+    confirmSignOutNoBackup: 'Maaaring nasa browser na ito lang ang kopya ng iyong chat recovery code. Kung magsa-sign out ka ngayon, maaaring mawala ang mga luma mong mensahe. Para mapanatili ang mga ito, magkansela, buksan ang profile mo at piliin ang "Ipakita ang chat recovery code".',
     showRecoveryCode: 'Ipakita ang chat recovery code',
     recoveryCodeProfileNote: 'Ibinabalik ng code na ito ang iyong mga naka-encrypt na chat sa bagong device kung hindi magamit ang password. Sinumang may code na ito at ng iyong school account ay makakabalik ng iyong chat key, kaya itago ito.',
     recoveryCodeNeedsCode: 'Ilagay ang recovery code nang isang beses para mai-save ito sa loob ng password backup — pagkatapos ay makikita mo ito rito anumang oras gamit ang iyong password.',
@@ -2470,6 +2491,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "ជម្រើសការបង្ហោះ",
     messageOptions: "ជម្រើសសារ",
+    reactToMessage: 'ប្រតិកម្មទៅសារ',
     editPost: "កែសម្រួលការបង្ហោះ",
     edited: "បានកែសម្រួល",
     imagesLimit: "អ្នកអាចបន្ថែមរូបភាពបានរហូតដល់ {n} ក្នុងមួយការបង្ហោះ។",
@@ -2483,6 +2505,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "ចែករំលែក",
     copyLink: "ចម្លងតំណ",
+    copyMessage: 'ចម្លង',
     sendInMessage: "ផ្ញើក្នុងសារ",
     shareVia: "ចែករំលែកតាមរយៈ...",
     linkCopied: "បានចម្លងតំណ។",
@@ -2705,6 +2728,7 @@ const STRINGS = {
     saveRecoveryCode: "រក្សាទុកលេខកូដសង្គ្រោះរបស់អ្នក",
     saveRecoveryNote: "រក្សាទុកលេខកូដនេះជាឯកជន។ អ្នកណាដែលមានវា និងគណនីសាលារបស់អ្នកអាចស្តារកូនសោជជែករបស់អ្នក។ វានឹងមិនបង្ហាញទៀតទេបន្ទាប់ពីអ្នកបញ្ជាក់ថាបានរក្សាទុកវា។",
     savedRecoveryCode: "ខ្ញុំបានរក្សាទុកលេខកូដហើយ",
+    confirmSignOutNoBackup: 'កម្មវិធីរុករកនេះអាចជាកន្លែងតែមួយដែលរក្សាទុកកូដសង្គ្រោះការជជែករបស់អ្នក។ បើចាកចេញឥឡូវនេះ អ្នកអាចបាត់បង់សារចាស់ៗ។ ដើម្បីរក្សាទុក សូមបោះបង់ បើកប្រវត្តិរូប រួចជ្រើស "បង្ហាញកូដសង្គ្រោះការជជែក"។',
     showRecoveryCode: 'បង្ហាញកូដសង្គ្រោះការជជែក',
     recoveryCodeProfileNote: 'កូដនេះសង្គ្រោះការជជែកដែលបានអ៊ិនគ្រីបរបស់អ្នកនៅលើឧបករណ៍ថ្មី នៅពេលពាក្យសម្ងាត់មិនអាចប្រើបាន។ អ្នកណាដែលមានកូដនេះ និងគណនីសាលារបស់អ្នក អាចសង្គ្រោះសោជជែករបស់អ្នកបាន ដូច្នេះសូមរក្សាវាជាសម្ងាត់។',
     recoveryCodeNeedsCode: 'បញ្ចូលកូដសង្គ្រោះម្តង ដើម្បីរក្សាទុកវានៅក្នុងច្បាប់ចម្លងបម្រុងពាក្យសម្ងាត់ — បន្ទាប់មកអ្នកអាចមើលវានៅទីនេះគ្រប់ពេលដោយប្រើពាក្យសម្ងាត់។',
@@ -2808,6 +2832,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "ຕົວເລືອກໂພສ",
     messageOptions: "ຕົວເລືອກຂໍ້ຄວາມ",
+    reactToMessage: 'ສະແດງຄວາມຮູ້ສຶກຕໍ່ຂໍ້ຄວາມ',
     editPost: "ແກ້ໄຂໂພສ",
     edited: "ແກ້ໄຂແລ້ວ",
     imagesLimit: "ເຈົ້າສາມາດເພີ່ມຮູບພາບໄດ້ສູງສຸດ {n} ຮູບຕໍ່ໂພສ.",
@@ -2821,6 +2846,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "ແບ່ງປັນ",
     copyLink: "ຄັດລອກລິ້ງ",
+    copyMessage: 'ຄັດລອກ',
     sendInMessage: "ສົ່ງໃນຂໍ້ຄວາມ",
     shareVia: "ແບ່ງປັນຜ່ານ...",
     linkCopied: "ຄັດລອກລິ້ງແລ້ວ.",
@@ -3043,6 +3069,7 @@ const STRINGS = {
     saveRecoveryCode: "ບັນທຶກລະຫັດກູ້ຄືນຂອງເຈົ້າ",
     saveRecoveryNote: "ເກັບລະຫັດນີ້ເປັນສ່ວນຕົວ. ໃຜທີ່ມີມັນ ແລະ ບັນຊີໂຮງຮຽນຂອງເຈົ້າສາມາດກູ້ຄືນກະແຈສົນທະນາຂອງເຈົ້າໄດ້. ມັນຈະບໍ່ສະແດງອີກຫຼັງຈາກເຈົ້າຢືນຢັນວ່າບັນທຶກແລ້ວ.",
     savedRecoveryCode: "ຂ້ອຍບັນທຶກລະຫັດແລ້ວ",
+    confirmSignOutNoBackup: 'ບຣາວເຊີນີ້ອາດເປັນບ່ອນດຽວທີ່ເກັບລະຫັດກູ້ຄືນແຊັດຂອງທ່ານ. ຖ້າອອກຈາກລະບົບຕອນນີ້ ທ່ານອາດເສຍຂໍ້ຄວາມເກົ່າ. ເພື່ອເກັບໄວ້ ໃຫ້ຍົກເລີກ, ເປີດໂປຣໄຟລ໌ ແລ້ວເລືອກ "ສະແດງລະຫັດກູ້ຄືນແຊັດ".',
     showRecoveryCode: 'ສະແດງລະຫັດກູ້ຄືນແຊັດ',
     recoveryCodeProfileNote: 'ລະຫັດນີ້ໃຊ້ກູ້ຄືນແຊັດທີ່ເຂົ້າລະຫັດໄວ້ໃນອຸປະກອນໃໝ່ ເມື່ອລະຫັດຜ່ານໃຊ້ບໍ່ໄດ້. ໃຜກໍຕາມທີ່ມີລະຫັດນີ້ ແລະ ບັນຊີໂຮງຮຽນຂອງທ່ານ ສາມາດກູ້ຄືນກະແຈແຊັດໄດ້, ກະລຸນາເກັບເປັນຄວາມລັບ.',
     recoveryCodeNeedsCode: 'ປ້ອນລະຫັດກູ້ຄືນຄັ້ງດຽວເພື່ອບັນທຶກໄວ້ໃນການສຳຮອງລະຫັດຜ່ານ — ຫຼັງຈາກນັ້ນທ່ານສາມາດເບິ່ງໄດ້ທີ່ນີ້ທຸກເວລາດ້ວຍລະຫັດຜ່ານ.',
@@ -3146,6 +3173,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "帖子选项",
     messageOptions: "消息选项",
+    reactToMessage: '对消息作出反应',
     editPost: "编辑帖子",
     edited: "已编辑",
     imagesLimit: "每篇帖子最多可添加 {n} 张图片。",
@@ -3159,6 +3187,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "分享",
     copyLink: "复制链接",
+    copyMessage: '复制',
     sendInMessage: "通过消息发送",
     shareVia: "通过以下方式分享...",
     linkCopied: "链接已复制。",
@@ -3381,6 +3410,7 @@ const STRINGS = {
     saveRecoveryCode: "保存你的恢复代码",
     saveRecoveryNote: "请私下保管此代码。任何拥有此代码和你的学校账户的人都可以恢复你的聊天密钥。确认保存后，它将不再显示。",
     savedRecoveryCode: "我已保存代码",
+    confirmSignOutNoBackup: '您的聊天恢复代码可能只保存在此浏览器中。如果现在退出登录，您可能会失去以前的消息。要保留消息，请取消，打开个人资料并选择“显示聊天恢复代码”。',
     showRecoveryCode: '显示聊天恢复代码',
     recoveryCodeProfileNote: '当密码无法使用时，此代码可在新设备上恢复您的加密聊天。任何同时拥有此代码和您学校账户的人都能恢复您的聊天密钥，请妥善保密。',
     recoveryCodeNeedsCode: '输入一次恢复代码，即可将其保存在密码备份中——之后您可以随时用密码在此查看。',
@@ -3484,6 +3514,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "貼文選項",
     messageOptions: "訊息選項",
+    reactToMessage: '對訊息作出反應',
     editPost: "編輯貼文",
     edited: "已編輯",
     imagesLimit: "每篇貼文最多可新增 {n} 張圖片。",
@@ -3497,6 +3528,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "分享",
     copyLink: "複製連結",
+    copyMessage: '複製',
     sendInMessage: "透過訊息傳送",
     shareVia: "透過以下方式分享...",
     linkCopied: "連結已複製。",
@@ -3719,6 +3751,7 @@ const STRINGS = {
     saveRecoveryCode: "保存您的復原代碼",
     saveRecoveryNote: "請將此代碼私下保存。任何擁有它和您的學校帳戶的人都可以還原您的聊天金鑰。在您確認保存後，它將不再顯示。",
     savedRecoveryCode: "我已保存代碼",
+    confirmSignOutNoBackup: '您的聊天復原代碼可能只保存在此瀏覽器中。如果現在登出，您可能會失去以前的訊息。要保留訊息，請取消，開啟個人檔案並選擇「顯示聊天復原代碼」。',
     showRecoveryCode: '顯示聊天復原代碼',
     recoveryCodeProfileNote: '當密碼無法使用時，此代碼可在新裝置上復原您的加密聊天。任何同時擁有此代碼和您學校帳戶的人都能復原您的聊天金鑰，請妥善保密。',
     recoveryCodeNeedsCode: '輸入一次復原代碼，即可將其保存在密碼備份中——之後您可以隨時用密碼在此查看。',
@@ -3822,6 +3855,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "게시물 옵션",
     messageOptions: "메시지 옵션",
+    reactToMessage: '메시지에 반응하기',
     editPost: "게시물 편집",
     edited: "편집됨",
     imagesLimit: "게시물당 최대 {n}개의 이미지를 추가할 수 있습니다.",
@@ -3835,6 +3869,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "공유",
     copyLink: "링크 복사",
+    copyMessage: '복사',
     sendInMessage: "메시지로 보내기",
     shareVia: "공유 방법...",
     linkCopied: "링크가 복사되었습니다.",
@@ -4057,6 +4092,7 @@ const STRINGS = {
     saveRecoveryCode: "복구 코드 저장",
     saveRecoveryNote: "이 코드를 안전하게 보관하세요. 이 코드와 학교 계정을 가진 사람은 누구나 채팅 키를 복원할 수 있습니다. 저장 확인 후에는 다시 표시되지 않습니다.",
     savedRecoveryCode: "코드를 저장했습니다",
+    confirmSignOutNoBackup: '채팅 복구 코드가 이 브라우저에만 남아 있을 수 있습니다. 지금 로그아웃하면 이전 메시지를 잃을 수 있습니다. 보관하려면 취소한 뒤 프로필에서 "채팅 복구 코드 표시"를 선택하세요.',
     showRecoveryCode: '채팅 복구 코드 표시',
     recoveryCodeProfileNote: '이 코드는 비밀번호를 사용할 수 없을 때 새 기기에서 암호화된 채팅을 복구합니다. 이 코드와 학교 계정을 가진 사람은 누구나 채팅 키를 복구할 수 있으니 비밀로 보관하세요.',
     recoveryCodeNeedsCode: '복구 코드를 한 번 입력하면 비밀번호 백업 안에 저장되어, 이후에는 비밀번호로 언제든 여기에서 볼 수 있습니다.',
@@ -4160,6 +4196,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "Нийтлэлийн сонголтууд",
     messageOptions: "Мессежийн сонголтууд",
+    reactToMessage: 'Мессежид хариу үзүүлэх',
     editPost: "Нийтлэл засах",
     edited: "зассан",
     imagesLimit: "Та нийтлэл бүрт {n} хүртэл зураг нэмж болно.",
@@ -4173,6 +4210,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "Хуваалцах",
     copyLink: "Холбоос хуулах",
+    copyMessage: 'Хуулах',
     sendInMessage: "Мессежээр илгээх",
     shareVia: "Хуваалцах арга...",
     linkCopied: "Холбоос хуулагдлаа.",
@@ -4395,6 +4433,7 @@ const STRINGS = {
     saveRecoveryCode: "Сэргээх кодоо хадгална уу",
     saveRecoveryNote: "Энэ кодыг нууцлан хадгална уу. Үүнийг болон таны сургуулийн бүртгэлийг эзэмшдэг хүн бүр таны чатын түлхүүрийг сэргээж чадна. Та хадгалснаа баталгаажуулсны дараа энэ нь дахин харагдахгүй.",
     savedRecoveryCode: "Би кодыг хадгалсан",
+    confirmSignOutNoBackup: 'Таны чат сэргээх код зөвхөн энэ хөтөч дээр хадгалагдсан байж магадгүй. Одоо гарвал хуучин мессежээ алдаж болзошгүй. Хадгалахын тулд цуцлаад, профайлаа нээж "Чат сэргээх код харуулах"-ыг сонгоно уу.',
     showRecoveryCode: 'Чат сэргээх код харуулах',
     recoveryCodeProfileNote: 'Энэ код нь нууц үг ажиллахгүй үед шинэ төхөөрөмж дээрх шифрлэгдсэн чатыг сэргээнэ. Энэ код болон таны сургуулийн бүртгэлтэй хүн бүр чатын түлхүүрийг сэргээж чадах тул нууцлаарай.',
     recoveryCodeNeedsCode: 'Сэргээх кодыг нэг удаа оруулбал нууц үгийн нөөц дотор хадгалагдаж, дараа нь нууц үгээрээ энд хэдийд ч харж болно.',
@@ -4498,6 +4537,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "पोस्ट विकल्पहरू",
     messageOptions: "सन्देश विकल्पहरू",
+    reactToMessage: 'सन्देशमा प्रतिक्रिया दिनुहोस्',
     editPost: "पोस्ट सम्पादन गर्नुहोस्",
     edited: "सम्पादन गरिएको",
     imagesLimit: "तपाईं प्रति पोस्ट {n} वटासम्म तस्बिरहरू थप्न सक्नुहुन्छ।",
@@ -4511,6 +4551,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "साझा गर्नुहोस्",
     copyLink: "लिङ्क प्रतिलिपि गर्नुहोस्",
+    copyMessage: 'प्रतिलिपि गर्नुहोस्',
     sendInMessage: "सन्देशमा पठाउनुहोस्",
     shareVia: "मार्फत साझा गर्नुहोस्...",
     linkCopied: "लिङ्क प्रतिलिपि भयो।",
@@ -4733,6 +4774,7 @@ const STRINGS = {
     saveRecoveryCode: "आफ्नो रिकभरी कोड बचत गर्नुहोस्",
     saveRecoveryNote: "यो कोड निजी रूपमा भण्डारण गर्नुहोस्। यो र तपाईंको विद्यालय खाता भएको जो कोहीले तपाईंको च्याट कुञ्जी पुनर्स्थापना गर्न सक्छ। तपाईंले बचत गरेको पुष्टि गरेपछि यो देखाइने छैन।",
     savedRecoveryCode: "मैले कोड बचत गरें",
+    confirmSignOutNoBackup: 'तपाईंको च्याट रिकभरी कोड यो ब्राउजरमा मात्र हुन सक्छ। अहिले साइन आउट गर्नुभयो भने पुराना सन्देशहरू गुम्न सक्छन्। जोगाउन रद्द गर्नुहोस्, प्रोफाइल खोल्नुहोस् र "च्याट रिकभरी कोड देखाउनुहोस्" छान्नुहोस्।',
     showRecoveryCode: 'च्याट रिकभरी कोड देखाउनुहोस्',
     recoveryCodeProfileNote: 'पासवर्डले काम नगरेमा यो कोडले नयाँ उपकरणमा तपाईंका इन्क्रिप्ट गरिएका च्याटहरू पुनर्स्थापना गर्छ। यो कोड र तपाईंको विद्यालय खाता भएको जो कोहीले पनि तपाईंको च्याट कुञ्जी पुनर्स्थापना गर्न सक्छ, त्यसैले यसलाई गोप्य राख्नुहोस्।',
     recoveryCodeNeedsCode: 'रिकभरी कोड एक पटक प्रविष्ट गर्नुहोस् ताकि यो पासवर्ड ब्याकअपभित्र सेभ होस् — त्यसपछि तपाईं पासवर्डले जहिले पनि यहाँ हेर्न सक्नुहुन्छ।',
@@ -4836,6 +4878,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "पोस्ट विकल्प",
     messageOptions: "संदेश विकल्प",
+    reactToMessage: 'संदेश पर प्रतिक्रिया दें',
     editPost: "पोस्ट संपादित करें",
     edited: "संपादित",
     imagesLimit: "आप प्रति पोस्ट अधिकतम {n} छवियां जोड़ सकते हैं।",
@@ -4849,6 +4892,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "साझा करें",
     copyLink: "लिंक कॉपी करें",
+    copyMessage: 'कॉपी करें',
     sendInMessage: "संदेश में भेजें",
     shareVia: "इसके द्वारा साझा करें...",
     linkCopied: "लिंक कॉपी हो गया।",
@@ -5071,6 +5115,7 @@ const STRINGS = {
     saveRecoveryCode: "अपना रिकवरी कोड सहेजें",
     saveRecoveryNote: "इस कोड को निजी रूप से संग्रहीत करें। जिसके पास यह और आपका स्कूल खाता है वह आपकी चैट कुंजी पुनर्स्थापित कर सकता है। आपके सहेजने की पुष्टि करने के बाद यह नहीं दिखाया जाएगा।",
     savedRecoveryCode: "मैंने कोड सहेज लिया",
+    confirmSignOutNoBackup: 'आपका चैट रिकवरी कोड शायद केवल इसी ब्राउज़र में है। अभी साइन आउट करने पर आपके पुराने संदेश खो सकते हैं। उन्हें रखने के लिए रद्द करें, प्रोफ़ाइल खोलें और "चैट रिकवरी कोड दिखाएं" चुनें।',
     showRecoveryCode: 'चैट रिकवरी कोड दिखाएं',
     recoveryCodeProfileNote: 'यह कोड नए डिवाइस पर आपके एन्क्रिप्ट किए गए चैट को तब पुनर्स्थापित करता है जब पासवर्ड काम न करे। जिसके पास यह कोड और आपका स्कूल खाता है, वह आपकी चैट कुंजी पुनर्स्थापित कर सकता है, इसलिए इसे गुप्त रखें।',
     recoveryCodeNeedsCode: 'रिकवरी कोड एक बार दर्ज करें ताकि यह पासवर्ड बैकअप के अंदर सहेजा जाए — फिर आप पासवर्ड से इसे यहाँ कभी भी देख सकते हैं।',
@@ -5174,6 +5219,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "পোস্টের বিকল্প",
     messageOptions: "বার্তা বিকল্প",
+    reactToMessage: 'বার্তায় প্রতিক্রিয়া জানান',
     editPost: "পোস্ট সম্পাদনা করুন",
     edited: "সম্পাদিত",
     imagesLimit: "আপনি প্রতি পোস্টে সর্বোচ্চ {n}টি ছবি যোগ করতে পারবেন।",
@@ -5187,6 +5233,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "শেয়ার করুন",
     copyLink: "লিংক কপি করুন",
+    copyMessage: 'কপি করুন',
     sendInMessage: "বার্তায় পাঠান",
     shareVia: "এর মাধ্যমে শেয়ার করুন...",
     linkCopied: "লিংক কপি হয়েছে।",
@@ -5409,6 +5456,7 @@ const STRINGS = {
     saveRecoveryCode: "আপনার পুনরুদ্ধার কোড সংরক্ষণ করুন",
     saveRecoveryNote: "এই কোডটি ব্যক্তিগতভাবে সংরক্ষণ করুন। যার কাছে এটি এবং আপনার স্কুল অ্যাকাউন্ট আছে সে আপনার চ্যাট কী পুনরুদ্ধার করতে পারে। আপনি সংরক্ষণ নিশ্চিত করার পর এটি আর দেখানো হবে না।",
     savedRecoveryCode: "আমি কোডটি সংরক্ষণ করেছি",
+    confirmSignOutNoBackup: 'আপনার চ্যাট পুনরুদ্ধার কোড হয়তো শুধু এই ব্রাউজারেই আছে। এখন সাইন আউট করলে পুরোনো বার্তা হারাতে পারেন। সেগুলো রাখতে বাতিল করুন, প্রোফাইল খুলে "চ্যাট পুনরুদ্ধার কোড দেখান" বেছে নিন।',
     showRecoveryCode: 'চ্যাট পুনরুদ্ধার কোড দেখান',
     recoveryCodeProfileNote: 'পাসওয়ার্ড কাজ না করলে এই কোডটি নতুন ডিভাইসে আপনার এনক্রিপ্ট করা চ্যাট পুনরুদ্ধার করে। যার কাছে এই কোড এবং আপনার স্কুল অ্যাকাউন্ট আছে, সে আপনার চ্যাট কী পুনরুদ্ধার করতে পারে, তাই এটি গোপন রাখুন।',
     recoveryCodeNeedsCode: 'পুনরুদ্ধার কোডটি একবার লিখুন যাতে এটি পাসওয়ার্ড ব্যাকআপের ভিতরে সংরক্ষিত হয় — তারপর আপনি পাসওয়ার্ড দিয়ে এখানে যেকোনো সময় এটি দেখতে পারবেন।',
@@ -5512,6 +5560,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "පළ කිරීමේ විකල්ප",
     messageOptions: "පණිවිඩ විකල්ප",
+    reactToMessage: 'පණිවිඩයට ප්‍රතිචාර දක්වන්න',
     editPost: "පළ කිරීම සංස්කරණය කරන්න",
     edited: "සංස්කරණය කළා",
     imagesLimit: "ඔබට එක් පළ කිරීමකට රූප {n}ක් දක්වා එක් කළ හැක.",
@@ -5525,6 +5574,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "බෙදාගන්න",
     copyLink: "සබැඳිය පිටපත් කරන්න",
+    copyMessage: 'පිටපත් කරන්න',
     sendInMessage: "පණිවිඩයකින් යවන්න",
     shareVia: "හරහා බෙදාගන්න...",
     linkCopied: "සබැඳිය පිටපත් විය.",
@@ -5747,6 +5797,7 @@ const STRINGS = {
     saveRecoveryCode: "ඔබේ ප්‍රතිසාධන කේතය සුරකින්න",
     saveRecoveryNote: "මෙම කේතය පෞද්ගලිකව ගබඩා කරන්න. එය සහ ඔබේ පාසල් ගිණුම ඇති ඕනෑම කෙනෙකුට ඔබේ කතාබහ යතුර ප්‍රතිසාධනය කළ හැක. ඔබ සුරැකීම තහවුරු කළ පසු එය නොපෙන්වනු ඇත.",
     savedRecoveryCode: "මම කේතය සුරකින ලදී",
+    confirmSignOutNoBackup: 'ඔබේ චැට් ප්‍රතිසාධන කේතය ඇත්තේ මෙම බ්‍රවුසරයේ පමණක් විය හැක. දැන් ඉවත් වුවහොත් ඔබේ පැරණි පණිවිඩ අහිමි විය හැක. ඒවා තබා ගැනීමට අවලංගු කර, පැතිකඩ විවෘත කර "චැට් ප්‍රතිසාධන කේතය පෙන්වන්න" තෝරන්න.',
     showRecoveryCode: 'චැට් ප්‍රතිසාධන කේතය පෙන්වන්න',
     recoveryCodeProfileNote: 'මුරපදය ක්‍රියා නොකරන විට මෙම කේතය නව උපාංගයක ඔබේ සංකේතනය කළ චැට් ප්‍රතිසාධනය කරයි. මෙම කේතය සහ ඔබේ පාසල් ගිණුම ඇති ඕනෑම කෙනෙකුට ඔබේ චැට් යතුර ප්‍රතිසාධනය කළ හැක, එබැවින් එය රහසිගතව තබන්න.',
     recoveryCodeNeedsCode: 'ප්‍රතිසාධන කේතය එක් වරක් ඇතුළත් කරන්න, එවිට එය මුරපද උපස්ථය තුළ සුරැකෙනු ඇත — ඉන්පසු ඔබට මුරපදයෙන් ඕනෑම වේලාවක මෙහි එය බැලිය හැක.',
@@ -5850,6 +5901,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "پوسٹ کے اختیارات",
     messageOptions: "پیغام کے اختیارات",
+    reactToMessage: 'پیغام پر ردعمل دیں',
     editPost: "پوسٹ میں ترمیم کریں",
     edited: "ترمیم شدہ",
     imagesLimit: "آپ فی پوسٹ زیادہ سے زیادہ {n} تصاویر شامل کر سکتے ہیں۔",
@@ -5863,6 +5915,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "شیئر کریں",
     copyLink: "لنک کاپی کریں",
+    copyMessage: 'کاپی کریں',
     sendInMessage: "پیغام میں بھیجیں",
     shareVia: "کے ذریعے شیئر کریں...",
     linkCopied: "لنک کاپی ہو گیا۔",
@@ -6085,6 +6138,7 @@ const STRINGS = {
     saveRecoveryCode: "اپنا ریکوری کوڈ محفوظ کریں",
     saveRecoveryNote: "اس کوڈ کو نجی طور پر ذخیرہ کریں۔ جس کے پاس یہ اور آپ کا اسکول اکاؤنٹ ہو وہ آپ کی چیٹ کلید بحال کر سکتا ہے۔ آپ کے محفوظ کرنے کی تصدیق کے بعد یہ نہیں دکھایا جائے گا۔",
     savedRecoveryCode: "میں نے کوڈ محفوظ کر لیا",
+    confirmSignOutNoBackup: 'ممکن ہے آپ کا چیٹ ریکوری کوڈ صرف اسی براؤزر میں ہو۔ ابھی سائن آؤٹ کرنے سے آپ کے پرانے پیغامات ضائع ہو سکتے ہیں۔ انہیں رکھنے کے لیے منسوخ کریں، پروفائل کھولیں اور "چیٹ ریکوری کوڈ دکھائیں" منتخب کریں۔',
     showRecoveryCode: 'چیٹ ریکوری کوڈ دکھائیں',
     recoveryCodeProfileNote: 'جب پاس ورڈ کام نہ کرے تو یہ کوڈ نئی ڈیوائس پر آپ کی خفیہ چیٹس بحال کرتا ہے۔ جس کے پاس یہ کوڈ اور آپ کا اسکول اکاؤنٹ ہو وہ آپ کی چیٹ کی بحال کر سکتا ہے، اس لیے اسے خفیہ رکھیں۔',
     recoveryCodeNeedsCode: 'ریکوری کوڈ ایک بار درج کریں تاکہ یہ پاس ورڈ بیک اپ کے اندر محفوظ ہو جائے — اس کے بعد آپ پاس ورڈ سے اسے یہاں کسی بھی وقت دیکھ سکتے ہیں۔',
@@ -6188,6 +6242,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "Opciones de la publicación",
     messageOptions: "Opciones del mensaje",
+    reactToMessage: 'Reaccionar al mensaje',
     editPost: "Editar publicación",
     edited: "editado",
     imagesLimit: "Puedes añadir hasta {n} imágenes por publicación.",
@@ -6201,6 +6256,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "Compartir",
     copyLink: "Copiar enlace",
+    copyMessage: 'Copiar',
     sendInMessage: "Enviar en un mensaje",
     shareVia: "Compartir vía...",
     linkCopied: "Enlace copiado.",
@@ -6423,6 +6479,7 @@ const STRINGS = {
     saveRecoveryCode: "Guarda tu código de recuperación",
     saveRecoveryNote: "Guarda este código en privado. Cualquiera que lo tenga junto con tu cuenta escolar podría restaurar tu clave de chat. No se mostrará después de que confirmes que lo guardaste.",
     savedRecoveryCode: "Guardé el código",
+    confirmSignOutNoBackup: 'Es posible que este navegador tenga la única copia de tu código de recuperación del chat. Si cierras sesión ahora, podrías perder tus mensajes antiguos. Para conservarlos, cancela, abre tu perfil y elige "Mostrar código de recuperación del chat".',
     showRecoveryCode: 'Mostrar código de recuperación del chat',
     recoveryCodeProfileNote: 'Este código restaura tus chats cifrados en un dispositivo nuevo cuando la contraseña no funciona. Cualquiera que tenga este código y tu cuenta escolar podría restaurar tu clave de chat, así que mantenlo en privado.',
     recoveryCodeNeedsCode: 'Escribe tu código de recuperación una vez para guardarlo dentro de tu copia con contraseña; después podrás verlo aquí cuando quieras con tu contraseña.',
@@ -6526,6 +6583,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "Opções da publicação",
     messageOptions: "Opções da mensagem",
+    reactToMessage: 'Reagir à mensagem',
     editPost: "Editar publicação",
     edited: "editado",
     imagesLimit: "Você pode adicionar até {n} imagens por publicação.",
@@ -6539,6 +6597,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "Compartilhar",
     copyLink: "Copiar link",
+    copyMessage: 'Copiar',
     sendInMessage: "Enviar em uma mensagem",
     shareVia: "Compartilhar via...",
     linkCopied: "Link copiado.",
@@ -6761,6 +6820,7 @@ const STRINGS = {
     saveRecoveryCode: "Salve seu código de recuperação",
     saveRecoveryNote: "Guarde este código em sigilo. Qualquer pessoa com ele e sua conta escolar poderá restaurar sua chave de chat. Ele não será exibido depois que você confirmar que salvou.",
     savedRecoveryCode: "Salvei o código",
+    confirmSignOutNoBackup: 'Este navegador pode ter a única cópia do seu código de recuperação do chat. Se você sair agora, poderá perder suas mensagens antigas. Para mantê-las, cancele, abra seu perfil e escolha "Mostrar código de recuperação do chat".',
     showRecoveryCode: 'Mostrar código de recuperação do chat',
     recoveryCodeProfileNote: 'Este código restaura suas conversas criptografadas em um novo dispositivo quando a senha não funciona. Qualquer pessoa com este código e sua conta escolar pode restaurar sua chave de chat, então mantenha-o privado.',
     recoveryCodeNeedsCode: 'Digite seu código de recuperação uma vez para salvá-lo dentro do backup com senha — depois você poderá vê-lo aqui a qualquer momento com sua senha.',
@@ -6864,6 +6924,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "Options de la publication",
     messageOptions: "Options du message",
+    reactToMessage: 'Réagir au message',
     editPost: "Modifier la publication",
     edited: "modifié",
     imagesLimit: "Vous pouvez ajouter jusqu'à {n} images par publication.",
@@ -6877,6 +6938,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "Partager",
     copyLink: "Copier le lien",
+    copyMessage: 'Copier',
     sendInMessage: "Envoyer dans un message",
     shareVia: "Partager via...",
     linkCopied: "Lien copié.",
@@ -7099,6 +7161,7 @@ const STRINGS = {
     saveRecoveryCode: "Enregistrez votre code de récupération",
     saveRecoveryNote: "Conservez ce code en privé. Toute personne disposant de ce code et de votre compte scolaire pourrait restaurer votre clé de chat. Il ne sera plus affiché après confirmation de son enregistrement.",
     savedRecoveryCode: "J'ai enregistré le code",
+    confirmSignOutNoBackup: 'Ce navigateur contient peut-être la seule copie de votre code de récupération du chat. Si vous vous déconnectez maintenant, vous risquez de perdre vos anciens messages. Pour les conserver, annulez, ouvrez votre profil et choisissez « Afficher le code de récupération du chat ».',
     showRecoveryCode: 'Afficher le code de récupération du chat',
     recoveryCodeProfileNote: 'Ce code restaure vos discussions chiffrées sur un nouvel appareil lorsque le mot de passe ne fonctionne pas. Toute personne disposant de ce code et de votre compte scolaire pourrait restaurer votre clé de chat, gardez-le donc secret.',
     recoveryCodeNeedsCode: 'Saisissez votre code de récupération une fois pour l’enregistrer dans votre sauvegarde par mot de passe — vous pourrez ensuite le consulter ici à tout moment avec votre mot de passe.',
@@ -7202,6 +7265,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "Параметры публикации",
     messageOptions: "Параметры сообщения",
+    reactToMessage: 'Отреагировать на сообщение',
     editPost: "Редактировать публикацию",
     edited: "изменено",
     imagesLimit: "Вы можете добавить до {n} изображений в публикацию.",
@@ -7215,6 +7279,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "Поделиться",
     copyLink: "Копировать ссылку",
+    copyMessage: 'Копировать',
     sendInMessage: "Отправить в сообщении",
     shareVia: "Поделиться через...",
     linkCopied: "Ссылка скопирована.",
@@ -7437,6 +7502,7 @@ const STRINGS = {
     saveRecoveryCode: "Сохраните код восстановления",
     saveRecoveryNote: "Храните этот код в тайне. Любой, у кого есть этот код и ваш школьный аккаунт, сможет восстановить ваш ключ чата. После подтверждения сохранения он больше не будет показан.",
     savedRecoveryCode: "Я сохранил код",
+    confirmSignOutNoBackup: 'Возможно, единственная копия кода восстановления чата хранится в этом браузере. Если выйти сейчас, вы можете потерять старые сообщения. Чтобы сохранить их, нажмите «Отмена», откройте профиль и выберите «Показать код восстановления чата».',
     showRecoveryCode: 'Показать код восстановления чата',
     recoveryCodeProfileNote: 'Этот код восстанавливает ваши зашифрованные чаты на новом устройстве, когда пароль не работает. Любой, у кого есть этот код и ваш школьный аккаунт, сможет восстановить ваш ключ чата, поэтому храните его в секрете.',
     recoveryCodeNeedsCode: 'Введите код восстановления один раз, чтобы сохранить его в резервной копии с паролем — после этого вы сможете смотреть его здесь в любое время по паролю.',
@@ -7540,6 +7606,7 @@ const STRINGS = {
     // Post options, editing, several images
     postOptions: "خيارات المنشور",
     messageOptions: "خيارات الرسالة",
+    reactToMessage: 'التفاعل مع الرسالة',
     editPost: "تعديل المنشور",
     edited: "تم التعديل",
     imagesLimit: "يمكنك إضافة حتى {n} صور لكل منشور.",
@@ -7553,6 +7620,7 @@ const STRINGS = {
     // Sharing, single post page, read receipts
     share: "مشاركة",
     copyLink: "نسخ الرابط",
+    copyMessage: 'نسخ',
     sendInMessage: "إرسال في رسالة",
     shareVia: "مشاركة عبر...",
     linkCopied: "تم نسخ الرابط.",
@@ -7775,6 +7843,7 @@ const STRINGS = {
     saveRecoveryCode: "احفظ رمز الاسترداد",
     saveRecoveryNote: "احتفظ بهذا الرمز بشكل خاص. يمكن لأي شخص لديه هذا الرمز وحسابك المدرسي استعادة مفتاح الدردشة الخاص بك. لن يظهر بعد تأكيد حفظه.",
     savedRecoveryCode: "لقد حفظت الرمز",
+    confirmSignOutNoBackup: 'قد يحتوي هذا المتصفح على النسخة الوحيدة من رمز استرداد الدردشة. إذا سجّلت الخروج الآن فقد تفقد رسائلك القديمة. للاحتفاظ بها، اختر إلغاء ثم افتح ملفك الشخصي واختر "إظهار رمز استرداد الدردشة".',
     showRecoveryCode: 'إظهار رمز استرداد الدردشة',
     recoveryCodeProfileNote: 'يستعيد هذا الرمز محادثاتك المشفرة على جهاز جديد عندما لا يعمل كلمة المرور. يمكن لأي شخص يملك هذا الرمز وحسابك المدرسي استعادة مفتاح الدردشة الخاص بك، لذا احتفظ به سراً.',
     recoveryCodeNeedsCode: 'أدخل رمز الاسترداد مرة واحدة لحفظه داخل النسخة الاحتياطية بكلمة المرور — وبعدها يمكنك رؤيته هنا في أي وقت باستخدام كلمة المرور.',

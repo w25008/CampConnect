@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createChatIdentity } from './e2ee.js';
+import { createChatIdentity, clearLocalChatIdentity, hasUnsavedRecoveryCode } from './e2ee.js';
 import { wrapPrivateKey, unwrapPrivateKey } from './keyBackup.js';
-import { ensureChatIdentity, registerChatIdentity } from './chatApi.js';
+import { ensureChatIdentity, registerChatIdentity, resetChatIdentity, loadChatIdentity, revealRecoveryCode } from './chatApi.js';
 
 // e2ee.js persists the local chat key in IndexedDB, which Node does not
 // have. Install a minimal in-memory stand-in before any chatApi call (the
@@ -33,7 +33,12 @@ function installFakeIndexedDB() {
     }
     delete(key) {
       const request = new FakeRequest();
-      this.transaction.enqueue(() => { this.map.delete(key); request.succeed(undefined); });
+      this.transaction.enqueue(() => {
+        for (const name of [...this.map.keys()]) {
+          if (key?.lower ? name >= key.lower && name <= key.upper : name === key) this.map.delete(name);
+        }
+        request.succeed(undefined);
+      });
       return request;
     }
   }
@@ -61,6 +66,7 @@ function installFakeIndexedDB() {
     }
     close() {}
   }
+  globalThis.IDBKeyRange = { bound: (lower, upper) => ({ lower, upper }) };
   globalThis.indexedDB = {
     open(name) {
       const request = new FakeRequest();
@@ -225,4 +231,86 @@ test('ensure with a password but no password backup keeps the restore state', as
   assert.equal(identity.status, 'restore');
   assert.deepEqual(identity.publicKey, created.publicKey);
   assert.equal(sb.calls.register, 0);
+});
+
+test('a password sign-in adds the backup missing from an email-link sign-up', async () => {
+  const userId = '56565656-5656-4565-8565-565656565656';
+  const sb = createFakeSupabase(userId);
+  const first = await ensureChatIdentity(sb, userId);
+  assert.equal(await hasUnsavedRecoveryCode(userId), true);
+  await ensureChatIdentity(sb, userId, PASSWORD);
+  assert.equal(sb.calls.savePasswordBackup, 1);
+  assert.equal(await hasUnsavedRecoveryCode(userId), false);
+  // Signing out empties the browser; the password alone restores the same key.
+  await clearLocalChatIdentity(userId);
+  assert.equal((await loadChatIdentity(sb, userId)).status, 'restore');
+  const restored = await ensureChatIdentity(sb, userId, PASSWORD);
+  assert.equal(restored.status, 'ready');
+  assert.equal(restored.fingerprint, first.fingerprint);
+});
+
+test('a backup locked by an old password is rebuilt under the new one', async () => {
+  const userId = '67676767-6767-4676-8676-676767676767';
+  const sb = createFakeSupabase(userId);
+  const identity = await ensureChatIdentity(sb, userId, 'old-password');
+  await ensureChatIdentity(sb, userId, PASSWORD);
+  const row = sb.tables.chat_password_backups.get(userId);
+  const opened = await unwrapPrivateKey(row, userId, identity.publicKey, PASSWORD);
+  assert.equal(opened.recoveryCode, identity.recoveryCode);
+  // An unchanged password does not rewrite the backup.
+  const saves = sb.calls.savePasswordBackup;
+  await ensureChatIdentity(sb, userId, PASSWORD);
+  assert.equal(sb.calls.savePasswordBackup, saves);
+});
+
+test('revealing the code works when the backup has an old password', async () => {
+  const userId = '78787878-7878-4787-8787-787878787878';
+  const sb = createFakeSupabase(userId);
+  const identity = await ensureChatIdentity(sb, userId, 'old-password');
+  assert.deepEqual(await revealRecoveryCode(sb, userId, PASSWORD),
+    { status: 'ok', recoveryCode: identity.recoveryCode });
+  await clearLocalChatIdentity(userId);
+  assert.equal((await ensureChatIdentity(sb, userId, PASSWORD)).status, 'ready');
+});
+
+test('losing a registration race keeps the key of the winning tab', async () => {
+  const userId = '89898989-8989-4898-8898-898989898989';
+  const sb = createFakeSupabase(userId);
+  let winner;
+  // The other tab registers while this tab's request is on its way. Calling the
+  // fake with its own lock-free client stands in for a browser without Web Locks.
+  const locks = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', { value: {}, configurable: true });
+  try {
+    const otherTab = await import('./chatApi.js?other-tab');
+    const losing = { ...sb, rpc: async () => {
+      winner = await otherTab.registerChatIdentity(sb, userId);
+      return { error: { code: 'P0001', message: 'Chat identity already exists' } };
+    } };
+    const result = await registerChatIdentity(losing, userId);
+    assert.equal(result.status, 'ready');
+    assert.equal(result.fingerprint, winner.fingerprint);
+    assert.equal(result.recoveryCode, winner.recoveryCode);
+    assert.equal((await loadChatIdentity(sb, userId)).status, 'ready');
+  } finally {
+    if (locks) Object.defineProperty(globalThis, 'navigator', locks);
+    else delete globalThis.navigator;
+  }
+});
+
+test('a rejected reset keeps the working key; a lost response still recovers', async () => {
+  const userId = '90909090-9090-4909-8909-909090909090';
+  const sb = createFakeSupabase(userId);
+  const before = await ensureChatIdentity(sb, userId);
+  const rejected = { ...sb, rpc: async () => ({ error: { code: 'P0001', message: 'no' } }) };
+  await assert.rejects(resetChatIdentity(rejected, userId));
+  const kept = await loadChatIdentity(sb, userId);
+  assert.equal(kept.status, 'ready');
+  assert.equal(kept.recoveryCode, before.recoveryCode);
+  // The server applies the reset but the reply never arrives.
+  const dropped = { ...sb, rpc: async (...args) => { await sb.rpc(...args); return { error: { code: '', message: 'Failed to fetch' } }; } };
+  await assert.rejects(resetChatIdentity(dropped, userId));
+  const recovered = await loadChatIdentity(sb, userId);
+  assert.equal(recovered.status, 'ready');
+  assert.notEqual(recovered.fingerprint, before.fingerprint);
 });
