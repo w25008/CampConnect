@@ -16,6 +16,7 @@ import { initialTheme, saveTheme } from './theme.js';
 import { handleFromEmail } from './username.js';
 import { unlockAudio, playSound } from './sounds.js';
 import { pushState, enablePush, disablePush, refreshPush, needsHomeScreen } from './lib/push.js';
+import { mergeCommentLikeState, toggleCommentLikeState } from './lib/commentLikes.js';
 import { REACTION_EMOJIS, reactionKey, groupReactions, applyReactionToggle, loadReactions, saveReactionToggle, isReactionsSetupError } from './lib/reactions.js';
 
 const MAX_POST = 500;
@@ -335,6 +336,13 @@ export default function App() {
   const [focusPost, setFocusPost] = useState({ id: '', post: null, loading: false }); // single-post page
   const [shareTarget, setShareTarget] = useState(null); // post being sent to someone in a message
   const [shareQuery, setShareQuery] = useState('');
+  const [shareToFeedTarget, setShareToFeedTarget] = useState(null); // post being shared to own profile/feed
+  const [shareCaption, setShareCaption] = useState('');
+  const [likersTarget, setLikersTarget] = useState(null); // { post, people, loading }
+  // Comment heart likes (migration 0029). commentLikesReady flips false
+  // when the table is missing, hiding hearts until the admin applies it.
+  const [commentLikeState, setCommentLikeState] = useState({ counts: {}, mine: [] });
+  const [commentLikesReady, setCommentLikesReady] = useState(true);
   // Our own confirm dialog: the browser's confirm() is blocked in some browsers.
   const askConfirm = (message, confirmLabel, onConfirm) => setConfirmBox({ message, confirmLabel, onConfirm });
   useEffect(() => {
@@ -688,6 +696,16 @@ export default function App() {
     else {
       const rows = (data || []).reverse();
       setCommentsByPost(prev => ({ ...prev, [postId]: rows }));
+      if (rows.length) {
+        const { data: likeRows, error: likeError } = await supabase
+          .from('comment_likes').select('comment_id,user_id')
+          .in('comment_id', rows.map(c => c.id));
+        if (likeError) setCommentLikesReady(false);
+        else {
+          setCommentLikesReady(true);
+          setCommentLikeState(prev => mergeCommentLikeState(prev, rows.map(c => c.id), likeRows || [], userId));
+        }
+      }
       const authorIds = [...new Set(rows.map(c => c.author_id))];
       if (authorIds.length) {
         const { data: authors, error: authorError } = await supabase.from('profiles')
@@ -697,7 +715,7 @@ export default function App() {
       }
     }
     setLoadingComments(prev => ({ ...prev, [postId]: false }));
-  }, []);
+  }, [userId]);
   const loadMessages = useCallback(async () => {
     if (!userId || !recipient) { setMessages([]); return; }
     if (!chatIdentityRef.current?.privateKey) { setMessages([]); return; }
@@ -1723,6 +1741,61 @@ export default function App() {
     selectRecipient(person.id, `${t('sharedPostIntro')}\n${postLink(post.id)}`); setTab('messages');
     setFlash(t('shareDraftReady'));
   }
+  // Instagram-style heart on a comment: optimistic toggle, rolled back on error.
+  async function toggleCommentLike(comment) {
+    const liked = commentLikeState.mine.includes(comment.id);
+    setCommentLikeState(prev => toggleCommentLikeState(prev, comment.id));
+    const { error: err } = liked
+      ? await supabase.from('comment_likes').delete().eq('comment_id', comment.id).eq('user_id', userId)
+      : await supabase.from('comment_likes').insert({ comment_id: comment.id, user_id: userId });
+    if (err) {
+      setCommentLikeState(prev => toggleCommentLikeState(prev, comment.id));
+      if (/PGRST205|42P01|comment_likes/.test(`${err.code} ${err.message}`)) {
+        setCommentLikesReady(false);
+        setError(t('errCommentLikesSetup'));
+      } else setError(err.message || t('errAction'));
+    }
+  }
+  // Who hearted this post: fetched fresh each time the count is tapped.
+  async function openLikers(post) {
+    setLikersTarget({ post, people: [], loading: true });
+    const { data, error: err } = await supabase.from('likes')
+      .select('user_id').eq('post_id', post.id);
+    if (err) { setLikersTarget(null); setError(err.message || t('errAction')); return; }
+    const ids = [...new Set((data || []).map(l => l.user_id))];
+    let people = [];
+    if (ids.length) {
+      const { data: profiles, error: profileError } = await supabase
+        .from('profiles').select('*').in('id', ids);
+      if (profileError) { setLikersTarget(null); setError(profileError.message); return; }
+      people = profiles || [];
+      setProfiles(prev => [...new Map([...prev, ...people].map(p => [p.id, p])).values()]);
+    }
+    setLikersTarget(prev => (prev?.post.id === post.id ? { post, people, loading: false } : prev));
+  }
+  // Share a school-wide post to my own profile/feed as a quote-repost.
+  async function shareToProfile(e) {
+    e.preventDefault();
+    const post = shareToFeedTarget;
+    if (!post || busy !== '') return;
+    setBusy('share'); setError('');
+    try {
+      const { error: err } = await supabase.rpc('create_shared_post', {
+        p_body: shareCaption.trim(), p_quoted_post_id: post.id,
+      });
+      if (err) {
+        if (err.code === 'PGRST202' || /could not find the function/i.test(err.message || '')) {
+          throw new Error(t('errShareSetup'));
+        }
+        throw err;
+      }
+      setShareToFeedTarget(null); setShareCaption('');
+      setFlash(t('sharedToProfile'));
+      await loadCommunity();
+      setTab('feed'); window.scrollTo({ top: 0 });
+    } catch (err) { setError(err.message || t('errAction')); }
+    finally { setBusy(''); }
+  }
   const loadFocusPost = useCallback(async id => {
     const { data, error: err } = await supabase.from('posts').select('*').eq('id', id).maybeSingle();
     if (err) { setError(err.message); setFocusPost({ id, post: null, loading: false }); return; }
@@ -1930,9 +2003,10 @@ export default function App() {
         {post.body && <TranslatableText text={post.body} t={t} lang={lang} className="post-body"/>}
         {images.length > 0 && <div className={`post-images count-${Math.min(images.length, 4)}`}>{images.slice(0, 4).map((p, i) => <button type="button" key={p} className="post-image-cell" onClick={() => setLightbox({ paths: images, index: i, post })} aria-label={t('openImage', { i: i + 1, n: images.length })}><img src={publicUrl(POST_IMAGE_BUCKET, p)} alt={t('postImageAlt')} loading="lazy"/></button>)}</div>}
       </>}
-      <div className="post-actions"><button className={liked ? 'active' : ''} disabled={busy !== ''} aria-label={liked ? t('unlikePost') : t('likePost')} onClick={() => mutate('like', () => liked ? supabase.from('likes').delete().eq('post_id', post.id).eq('user_id', userId) : supabase.from('likes').insert({ post_id: post.id, user_id: userId }))}><Heart size={18} fill={liked ? 'currentColor' : 'none'}/>{count?.like_count ?? 0}</button><button aria-expanded={!!openComments[post.id]} onClick={() => { if (!openComments[post.id]) loadComments(post.id); setOpenComments(prev => ({ ...prev, [post.id]: !prev[post.id] })); }}><MessageCircle size={18}/>{count?.comment_count ?? 0}</button><button className={saved ? 'active' : ''} disabled={busy !== ''} aria-label={saved ? t('unsavePost') : t('savePost')} title={saved ? t('unsavePost') : t('savePost')} onClick={() => toggleSavedPost(post)}><Bookmark size={18} fill={saved ? 'currentColor' : 'none'}/></button>
+      <div className="post-actions"><span className="like-wrap"><button className={liked ? 'active' : ''} disabled={busy !== ''} aria-label={liked ? t('unlikePost') : t('likePost')} onClick={() => mutate('like', () => liked ? supabase.from('likes').delete().eq('post_id', post.id).eq('user_id', userId) : supabase.from('likes').insert({ post_id: post.id, user_id: userId }))}><Heart size={18} fill={liked ? 'currentColor' : 'none'}/></button><button type="button" className="like-count" disabled={!(count?.like_count > 0)} aria-label={t('likedBy')} title={t('likedBy')} onClick={() => openLikers(post)}>{count?.like_count ?? 0}</button></span><button aria-expanded={!!openComments[post.id]} onClick={() => { if (!openComments[post.id]) loadComments(post.id); setOpenComments(prev => ({ ...prev, [post.id]: !prev[post.id] })); }}><MessageCircle size={18}/>{count?.comment_count ?? 0}</button><button className={saved ? 'active' : ''} disabled={busy !== ''} aria-label={saved ? t('unsavePost') : t('savePost')} title={saved ? t('unsavePost') : t('savePost')} onClick={() => toggleSavedPost(post)}><Bookmark size={18} fill={saved ? 'currentColor' : 'none'}/></button>
         <div className="share-wrap"><button aria-label={t('share')} title={t('share')} aria-haspopup="menu" aria-expanded={menuPost === `share:${post.id}`} onClick={e => { e.stopPropagation(); setMenuPost(menuPost === `share:${post.id}` ? '' : `share:${post.id}`); }}><Share2 size={18}/> {t('share')}</button>
           {menuPost === `share:${post.id}` && <div className="menu panel share-menu" role="menu">
+            {post.audience === 'school' && <button role="menuitem" onClick={() => { setMenuPost(''); setShareCaption(''); setShareToFeedTarget(post); }}><Share2 size={16}/> {t('shareToProfile')}</button>}
             <button role="menuitem" onClick={() => copyPostLink(post)}><Link size={16}/> {t('copyLink')}</button>
             <button role="menuitem" onClick={() => { setMenuPost(''); setShareTarget(post); }}><Send size={16}/> {t('sendInMessage')}</button>
             {typeof navigator.share === 'function' && <button role="menuitem" onClick={() => nativeShare(post)}><Share2 size={16}/> {t('shareVia')}</button>}
@@ -1977,6 +2051,7 @@ export default function App() {
                 {c.image_path && <img className="comment-image" src={publicUrl(POST_IMAGE_BUCKET, c.image_path)} alt={t('commentImageAlt')} loading="lazy"/>}
                 {c.sticker_id && <div className="comment-sticker">{COMMENT_STICKERS.find(item => item.id === c.sticker_id)?.emoji}</div>}
               </>}
+              {!isEditing && commentLikesReady && <button type="button" className={`comment-like ${commentLikeState.mine.includes(c.id) ? 'active' : ''}`} aria-label={commentLikeState.mine.includes(c.id) ? t('unlikeComment') : t('likeComment')} title={commentLikeState.mine.includes(c.id) ? t('unlikeComment') : t('likeComment')} onClick={() => toggleCommentLike(c)}><Heart size={14} fill={commentLikeState.mine.includes(c.id) ? 'currentColor' : 'none'}/>{commentLikeState.counts[c.id] > 0 && <span>{commentLikeState.counts[c.id]}</span>}</button>}
             </div>
           </div>;
         })}
@@ -2365,6 +2440,25 @@ export default function App() {
         </div>
         <div className="form-actions-inline"><button className="secondary" onClick={() => { setForwardState(null); setForwardQuery(''); }}>{t('cancel')}</button></div>
       </div>
+    </div>}
+    {likersTarget && <div className="modal-backdrop" onClick={() => setLikersTarget(null)}>
+      <div className="modal panel share-modal" role="dialog" aria-modal="true" aria-label={t('likedBy')} onClick={e => e.stopPropagation()}>
+        <h2>{t('likedBy')}</h2>
+        <div className="share-list">
+          {likersTarget.loading && <p className="muted">{t('loading')}</p>}
+          {!likersTarget.loading && likersTarget.people.length === 0 && <p className="muted">{t('noLikesYet')}</p>}
+          {likersTarget.people.map(p => <button key={p.id} type="button" className="contact" onClick={() => { setLikersTarget(null); openProfile(p.id); }}><Avatar profile={p}/><span><strong><Name profile={p}/></strong><small translate="no">@{p.handle}</small></span><Heart size={15} className="share-send" fill="currentColor"/></button>)}
+        </div>
+        <div className="form-actions-inline"><button className="secondary" onClick={() => setLikersTarget(null)}>{t('cancel')}</button></div>
+      </div>
+    </div>}
+    {shareToFeedTarget && <div className="modal-backdrop" onClick={() => setShareToFeedTarget(null)}>
+      <form className="modal panel share-modal" role="dialog" aria-modal="true" aria-label={t('shareToProfile')} onClick={e => e.stopPropagation()} onSubmit={shareToProfile}>
+        <h2>{t('shareToProfile')}</h2>
+        <div className="quote-block"><small><Name profile={profileMap.get(shareToFeedTarget.author_id)}/></small><p>{snip(shareToFeedTarget.body || '', 140) || t('quotedMessageUnavailable')}</p></div>
+        <textarea className="share-caption" autoFocus maxLength={MAX_POST} rows={3} value={shareCaption} onChange={e => setShareCaption(e.target.value)} placeholder={t('shareCaptionPlaceholder')} aria-label={t('shareCaptionPlaceholder')}/>
+        <div className="form-actions-inline"><button type="button" className="secondary" onClick={() => setShareToFeedTarget(null)}>{t('cancel')}</button><button className="primary" disabled={busy !== ''}>{busy === 'share' ? t('saving') : t('share')}</button></div>
+      </form>
     </div>}
     {reportTarget && <ReportDialog t={t} busy={busy !== ''} onCancel={() => setReportTarget(null)} onSubmit={submitReport}/>}
     {savePicker && <div className="modal-backdrop save-picker-backdrop" onClick={() => setSavePicker(null)} onKeyDown={e => { if (e.key === 'Escape') setSavePicker(null); }}>
