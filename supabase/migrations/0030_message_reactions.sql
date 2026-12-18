@@ -1,0 +1,30 @@
+-- NO-OP / documentation only. Do NOT drop or recreate the table.
+--
+-- Production already has public.message_reactions (created by an earlier
+-- migration that is not in this local folder). Lin decided on 2026-12-18
+-- to keep that table and adapt the DM-reaction client code to it, so
+-- there is nothing to apply here. Running this file changes nothing.
+--
+-- Existing production schema:
+--   id                uuid primary key default gen_random_uuid()
+--   direct_message_id uuid null references public.direct_messages(id)
+--   group_post_id     uuid null references public.posts(id)
+--   user_id           uuid not null references public.profiles(id)
+--   emoji             text check (emoji in
+--                       ('❤️', '👍', '😂', '😮', '😢', '😡'))
+--   created_at        timestamptz default now()
+--   check: exactly one of direct_message_id / group_post_id is set
+--   partial unique indexes:
+--     (direct_message_id, user_id) where direct_message_id is not null
+--     (group_post_id, user_id)     where group_post_id is not null
+--   RLS policies use can_react_to_message(direct_message_id,
+--     group_post_id, auth.uid())
+--   grants to authenticated: SELECT / DELETE on the table,
+--     INSERT (direct_message_id, emoji, group_post_id, user_id),
+--     UPDATE (emoji)
+--
+-- Client code: src/lib/messageReactions.js (emoji set must match the
+-- check above) and loadMessageReactions / setMessageReaction in
+-- src/lib/chatApi.js (update-then-insert, because PostgREST upsert
+-- cannot target a partial unique index).
+select 1;
