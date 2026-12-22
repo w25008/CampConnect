@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Heart, MessageCircle, Send, Trash2, UserPlus, UserCheck, Home, Users, Mail, LogOut, RefreshCw, Search, Sparkles, Bell, Sun, Moon, User, Pencil, GraduationCap, BookOpen, Cake, MapPin, Calendar, Camera, ImagePlus, X, MoreHorizontal, Info, Plus, Flag, ChevronLeft, ChevronRight, Share2, Link, ArrowLeft, Check, CheckCheck, Shield, UsersRound, Bookmark, FolderInput, Folder, KeyRound, Reply, Forward, Smile } from 'lucide-react';
+import { Heart, MessageCircle, Send, Trash2, UserPlus, UserCheck, Home, Users, Mail, LogOut, RefreshCw, Search, Sparkles, Bell, Sun, Moon, User, Pencil, GraduationCap, BookOpen, Cake, MapPin, Calendar, Camera, ImagePlus, X, MoreHorizontal, Info, Plus, Flag, ChevronLeft, ChevronRight, Share2, Link, ArrowLeft, Check, CheckCheck, Shield, UsersRound, Bookmark, FolderInput, Folder, KeyRound, Reply, Forward, SmilePlus, Ban } from 'lucide-react';
 import { supabase, openedFromRecoveryLink } from './lib/supabase.js';
-import { loadChatIdentity, registerChatIdentity, recoverChatIdentity, resetChatIdentity, loadEncryptedConversation, sendEncryptedMessage, editEncryptedMessage, deleteEncryptedMessage, getRecipientChatKey, recoverChatIdentityWithPassword, passwordBackupStatus, refreshPasswordBackupAfterRestore, createPasswordBackupFromCode, rewrapPasswordBackup, revealRecoveryCode, ensureChatIdentity, PasswordBackupError, MessageActionsSetupError } from './lib/chatApi.js';
-import { clearLocalChatIdentity, hasUnsavedRecoveryCode } from './lib/e2ee.js';
+import { loadChatIdentity, registerChatIdentity, recoverChatIdentity, resetChatIdentity, loadEncryptedConversation, sendEncryptedMessage, editEncryptedMessage, deleteEncryptedMessage, getRecipientChatKey, recoverChatIdentityWithPassword, passwordBackupStatus, refreshPasswordBackupAfterRestore, createPasswordBackupFromCode, rewrapPasswordBackup, revealRecoveryCode, ensureChatIdentity, PasswordBackupError, MessageActionsSetupError, loadMessageReactions, setMessageReaction, MessageReactionsSetupError } from './lib/chatApi.js';
+import { MESSAGE_REACTION_EMOJIS, nextReaction, groupMessageReactions } from './lib/messageReactions.js';
+import { clearLocalChatIdentity } from './lib/e2ee.js';
 import { buildAudienceEditPayload } from './lib/postAudience.js';
 import { orderVisibleSavedPosts } from './lib/savedPosts.js';
 import { checkContactKey, acceptContactKey, verifyContactKey } from './lib/contactKeys.js';
@@ -16,9 +17,6 @@ import { initialTheme, saveTheme } from './theme.js';
 import { handleFromEmail } from './username.js';
 import { SCHOOL_DOMAINS, isSchoolEmail } from './schoolEmail.js';
 import { unlockAudio, playSound } from './sounds.js';
-import { pushState, enablePush, disablePush, refreshPush, needsHomeScreen } from './lib/push.js';
-import { mergeCommentLikeState, toggleCommentLikeState } from './lib/commentLikes.js';
-import { REACTION_EMOJIS, reactionKey, groupReactions, applyReactionToggle, loadReactions, saveReactionToggle, isReactionsSetupError } from './lib/reactions.js';
 
 const MAX_POST = 500;
 const MAX_COMMENT = 300;
@@ -256,7 +254,7 @@ function NewPassword({ t, lang, onChangeLang, theme, onToggleTheme, onDone }) {
     const { error: err } = await supabase.auth.updateUser({ password });
     setBusy(false);
     if (err) { setError(err.message || t('errContinue')); return; }
-    onDone(password);
+    onDone();
   }
   return <div className="auth-wrap"><div className="auth-card">
     <AuthTop t={t} lang={lang} onChangeLang={onChangeLang} theme={theme} onToggleTheme={onToggleTheme}/>
@@ -314,6 +312,8 @@ export default function App() {
   const [searching, setSearching] = useState(false);
   const [follows, setFollows] = useState([]);
   const [messages, setMessages] = useState([]);
+  const [messageReactions, setMessageReactions] = useState(() => new Map());
+  const [reactionPickerFor, setReactionPickerFor] = useState('');
   const [recipient, setRecipient] = useState('');
   const [query, setQuery] = useState('');
   const [postText, setPostText] = useState('');
@@ -335,82 +335,22 @@ export default function App() {
   const [focusPost, setFocusPost] = useState({ id: '', post: null, loading: false }); // single-post page
   const [shareTarget, setShareTarget] = useState(null); // post being sent to someone in a message
   const [shareQuery, setShareQuery] = useState('');
-  const [shareToFeedTarget, setShareToFeedTarget] = useState(null); // post being shared to own profile/feed
-  const [shareCaption, setShareCaption] = useState('');
-  const [likersTarget, setLikersTarget] = useState(null); // { post, people, loading }
-  // Comment heart likes (migration 0029). commentLikesReady flips false
-  // when the table is missing, hiding hearts until the admin applies it.
-  const [commentLikeState, setCommentLikeState] = useState({ counts: {}, mine: [] });
-  const [commentLikesReady, setCommentLikesReady] = useState(true);
   // Our own confirm dialog: the browser's confirm() is blocked in some browsers.
   const askConfirm = (message, confirmLabel, onConfirm) => setConfirmBox({ message, confirmLabel, onConfirm });
   useEffect(() => {
-    if (!menuPost) return undefined;
-    const close = () => setMenuPost('');
+    if (!menuPost && !reactionPickerFor) return undefined;
+    const close = () => { setMenuPost(''); setReactionPickerFor(''); };
     document.addEventListener('click', close);
     return () => document.removeEventListener('click', close);
-  }, [menuPost]);
+  }, [menuPost, reactionPickerFor]);
   // Facebook Messenger-style message actions: holding a bubble (touch) opens
   // its action menu; on desktop the toolbar beside the bubble appears on hover.
   const longPressTimer = useRef(null);
   const cancelLongPress = () => { if (longPressTimer.current) { clearTimeout(longPressTimer.current); longPressTimer.current = null; } };
-  // Emoji reactions (migration 0028). reactionsReady flips false when the
-  // table is missing, hiding the whole feature until the admin applies it.
-  const [messageReactions, setMessageReactions] = useState({}); // 'dm:id'|'grp:id' -> rows
-  const [reactionsReady, setReactionsReady] = useState(true);
-  const [reactPicker, setReactPicker] = useState(''); // message key whose emoji picker is open
-  useEffect(() => {
-    if (!reactPicker) return undefined;
-    const close = () => setReactPicker('');
-    document.addEventListener('click', close);
-    return () => document.removeEventListener('click', close);
-  }, [reactPicker]);
-  const startLongPress = (key) => { cancelLongPress(); longPressTimer.current = setTimeout(() => { setMenuPost(key); if (reactionsReady) setReactPicker(key); }, 450); };
-  const refreshReactions = async (kind, ids) => {
-    try {
-      const { byKey, setupMissing } = await loadReactions(supabase, kind, ids);
-      if (setupMissing) { setReactionsReady(false); return; }
-      setMessageReactions(prev => {
-        const next = { ...prev };
-        for (const id of ids) next[reactionKey(kind, id)] = byKey.get(reactionKey(kind, id)) || [];
-        return next;
-      });
-    } catch { /* reactions are decorative; never block the thread on them */ }
-  };
-  const toggleReaction = async (kind, messageId, emoji) => {
-    const key = reactionKey(kind, messageId);
-    const before = messageReactions[key] || [];
-    setReactPicker('');
-    setMessageReactions(prev => ({ ...prev, [key]: applyReactionToggle(before, userId, emoji) }));
-    try {
-      await saveReactionToggle(supabase, kind, messageId, userId, before, emoji);
-    } catch (err) {
-      setMessageReactions(prev => ({ ...prev, [key]: before }));
-      if (isReactionsSetupError(err)) setReactionsReady(false);
-      else setError(err.message || t('errMessage'));
-    }
-  };
-  const renderReactButton = (kind, messageId) => {
-    if (!reactionsReady) return null;
-    const key = reactionKey(kind, messageId);
-    return <span className="msg-menu-wrap">
-      <button type="button" className="icon-button" disabled={busy !== ''} aria-label={t('reactToMessage')} title={t('reactToMessage')} aria-haspopup="true" aria-expanded={reactPicker === key} onClick={e => { e.stopPropagation(); setReactPicker(reactPicker === key ? '' : key); }}><Smile size={15}/></button>
-      {reactPicker === key && <span className="reaction-picker panel" role="group" aria-label={t('reactToMessage')} onClick={e => e.stopPropagation()}>
-        {REACTION_EMOJIS.map(emoji => <button key={emoji} type="button" aria-label={`${t('reactToMessage')} ${emoji}`} onClick={() => toggleReaction(kind, messageId, emoji)}>{emoji}</button>)}
-      </span>}
-    </span>;
-  };
-  const renderReactionChips = (kind, messageId) => {
-    if (!reactionsReady) return null;
-    const chips = groupReactions(messageReactions[reactionKey(kind, messageId)], userId);
-    if (!chips.length) return null;
-    return <span className="reaction-chips">{chips.map(chip =>
-      <button key={chip.emoji} type="button" className={`reaction-chip ${chip.mine ? 'mine' : ''}`} aria-label={`${t('reactToMessage')} ${chip.emoji}`} aria-pressed={chip.mine} onClick={() => toggleReaction(kind, messageId, chip.emoji)}>{chip.emoji}<small>{chip.count}</small></button>)}</span>;
-  };
+  const startLongPress = (key) => { cancelLongPress(); longPressTimer.current = setTimeout(() => setMenuPost(key), 450); };
   const avatarInput = useRef(null);
   const groupAvatarInput = useRef(null);
   const [messageText, setMessageText] = useState('');
-  const messageDrafts = useRef({}); // unsent text per contact, so it can't go to the wrong person
   const [replyToMessage, setReplyToMessage] = useState(null); // decrypted DM quoted by the next send
   const [editingMessage, setEditingMessage] = useState(null); // own DM loaded into the composer for editing
   const [forwardState, setForwardState] = useState(null); // { text, membersOnly } while the forward picker is open
@@ -419,8 +359,6 @@ export default function App() {
   const [commentQuote, setCommentQuote] = useState({}); // postId -> comment quoted by the next comment
   const [chatIdentity, setChatIdentity] = useState(null);
   const [chatKeyLoading, setChatKeyLoading] = useState(false);
-  const [pushStatus, setPushStatus] = useState('off');
-  const [pushError, setPushError] = useState('');
   const [recoveryInput, setRecoveryInput] = useState('');
   // Profile "show recovery code" flow: the code is never displayed at chat
   // setup time any more; it lives inside the password backup (v2 payload)
@@ -488,13 +426,6 @@ export default function App() {
   const profileRequest = useRef(0);
   useEffect(() => { if (!flash) return undefined; const timer = setTimeout(() => setFlash(''), 3000); return () => clearTimeout(timer); }, [flash]);
   const userId = session?.user?.id;
-  // Push notifications: show this device's state, and keep its saved subscription and language fresh.
-  useEffect(() => {
-    if (!userId) return;
-    let active = true;
-    pushState().then(state => { if (!active) return; setPushStatus(state); if (state === 'on') refreshPush(supabase, lang).catch(() => {}); }).catch(() => {});
-    return () => { active = false; };
-  }, [userId, lang]);
   const messageRequest = useRef(0);
   const communityRequest = useRef(0);
   const communityUser = useRef(userId);
@@ -559,9 +490,7 @@ export default function App() {
       setGroupPreviews(Object.fromEntries(previewRows.map(post => [post.group_id, post])));
       setCommunityRevision(value => value + 1);
       setGroups(groupResult.data || []); setGroupMembers(membershipResult.data || []);
-      // Merge, so older posts on the Saved, Profile and single-post pages keep theirs.
-      setCounts(prev => mergeRows(prev, countResult.data || [], 'post_id'));
-      setLikes(prev => [...prev.filter(l => !ids.includes(l.post_id)), ...(likeResult.data || [])]);
+      setCounts(countResult.data || []); setLikes(likeResult.data || []);
       setFollows(followResult.data || []); setError('');
     } catch (err) { if (request === communityRequest.current && userId === communityUser.current) setError(err.message || translate(langRef.current, 'errLoadCommunity')); }
     finally { if (spin && request === communityRequest.current && userId === communityUser.current) setLoading(false); }
@@ -651,7 +580,7 @@ export default function App() {
         setSavedPosts(orderVisibleSavedPosts(savedPostIds, rows));
         setProfiles(prev => mergeRows(prev, authorResult.data || [], 'id'));
         setCounts(prev => mergeRows(prev, countResult.data || [], 'post_id'));
-        setLikes(prev => [...prev.filter(l => !postIds.includes(l.post_id)), ...(likeResult.data || [])]);
+        setLikes(prev => [...new Map([...prev, ...(likeResult.data || [])].map(like => [like.post_id, like])).values()]);
       } catch (err) {
         if (active && request === savedPostsRequest.current) setError(err.message || t('errLoadCommunity'));
       } finally {
@@ -659,8 +588,7 @@ export default function App() {
       }
     })();
     return () => { active = false; };
-    // The revision refreshes likes, counts and edits after a change made on this page.
-  }, [userId, tab, savedPostIds, savedIdsLoading, communityRevision]);
+  }, [userId, tab, savedPostIds, savedIdsLoading]);
   useEffect(() => {
     if (!userId || tab !== 'groups') return undefined;
     const term = memberQuery.trim().replace(/[%_]/g, '');
@@ -695,16 +623,6 @@ export default function App() {
     else {
       const rows = (data || []).reverse();
       setCommentsByPost(prev => ({ ...prev, [postId]: rows }));
-      if (rows.length) {
-        const { data: likeRows, error: likeError } = await supabase
-          .from('comment_likes').select('comment_id,user_id')
-          .in('comment_id', rows.map(c => c.id));
-        if (likeError) setCommentLikesReady(false);
-        else {
-          setCommentLikesReady(true);
-          setCommentLikeState(prev => mergeCommentLikeState(prev, rows.map(c => c.id), likeRows || [], userId));
-        }
-      }
       const authorIds = [...new Set(rows.map(c => c.author_id))];
       if (authorIds.length) {
         const { data: authors, error: authorError } = await supabase.from('profiles')
@@ -714,7 +632,7 @@ export default function App() {
       }
     }
     setLoadingComments(prev => ({ ...prev, [postId]: false }));
-  }, [userId]);
+  }, []);
   const loadMessages = useCallback(async () => {
     if (!userId || !recipient) { setMessages([]); return; }
     if (!chatIdentityRef.current?.privateKey) { setMessages([]); return; }
@@ -723,7 +641,9 @@ export default function App() {
       const result = await loadEncryptedConversation(supabase, userId, recipient, chatIdentityRef.current);
       if (requestId !== messageRequest.current || recipient !== recipientRef.current) return;
       setMessages(result.messages); setRecipientKey(result.recipientKey);
-      refreshReactions('dm', result.messages.map(m => m.id));
+      loadMessageReactions(supabase, result.messages.map(m => m.id))
+        .then(rows => { if (requestId === messageRequest.current) setMessageReactions(groupMessageReactions(rows)); })
+        .catch(() => { /* reactions are decoration; the conversation already loaded */ });
       setRecipientFingerprint(result.recipientFingerprint); setFingerprintOwner(recipient); setError('');
       if (document.visibilityState === 'visible' && result.messages.some(m => m.sender_id === recipient && m.read_at === null)) {
         await supabase.rpc('mark_messages_read', { other_user: recipient });
@@ -830,13 +750,7 @@ export default function App() {
       if (!err) setNotifyProfiles(data || []);
     }
   }, [userId]);
-  useEffect(() => { if (userId) loadCommunity(true); else { setProfiles([]); setPosts([]); setMessages([]); setLikes([]); setCounts([]); } }, [userId, loadCommunity]);
-  // Nothing typed or revealed by one account may be left for the next one in this tab.
-  useEffect(() => {
-    messageDrafts.current = {};
-    setMessageText(''); setRecipient(''); setSelectedProfile(null);
-    setRevealOpen(false); setRevealPassword(''); setRevealCodeInput(''); setRevealedCode(''); setRevealNeedsCode(false); setCodeCopied(false);
-  }, [userId]);
+  useEffect(() => { if (userId) loadCommunity(true); else { setProfiles([]); setPosts([]); setMessages([]); } }, [userId, loadCommunity]);
   useEffect(() => {
     setFollowers(null); setIncoming([]); setNotifyProfiles([]); setNewFollowerIds([]); setActivity({ likes: [], comments: [], posts: [] }); setFreshNotifs([]);
     if (!userId) { setSeen(null); return; }
@@ -1171,7 +1085,7 @@ export default function App() {
   function startEditComment(comment, postId, audience) {
     if (editingComment?.image?.preview) dropPreviews([editingComment.image]);
     setEditingComment({
-      id: comment.id, postId, body: comment.body, imagePath: comment.image_path || '', originalImagePath: comment.image_path || '',
+      id: comment.id, postId, body: comment.body, imagePath: comment.image_path || '',
       stickerId: comment.sticker_id || '', image: null, audience,
     });
     setStickerPickerPost('');
@@ -1345,7 +1259,7 @@ export default function App() {
       const paths = postImagePaths(post);
       setEditingPost({
         id: post.id, audience: post.audience || 'school', groupId: post.group_id || '',
-        recipients, createdAt: post.created_at, body: post.body || '', keep: paths, added: [], original: paths,
+        recipients, body: post.body || '', keep: paths, added: [], original: paths,
       });
       setAudienceQuery('');
       setEditAudienceQuery('');
@@ -1417,11 +1331,6 @@ export default function App() {
     } catch (err) { setError(imageErrorText(err)); }
     finally { setBusy(''); }
   }
-  // Posts older than the feed are not covered by loadCommunity.
-  async function refreshPostCount(postId) {
-    const { data } = await supabase.from('post_counts').select('post_id,like_count,comment_count').eq('post_id', postId);
-    if (data) setCounts(prev => mergeRows(prev, data, 'post_id'));
-  }
   async function addComment(e, id, audience) {
     e.preventDefault();
     const body = (commentText[id] || '').trim();
@@ -1451,7 +1360,7 @@ export default function App() {
       if (media.image) dropPreviews([media.image]);
       setCommentText(prev => ({ ...prev, [id]: '' }));
       setCommentMedia(prev => ({ ...prev, [id]: { image: null, stickerId: '' } }));
-      await Promise.all([loadComments(id), loadCommunity(), refreshPostCount(id)]);
+      await Promise.all([loadComments(id), loadCommunity()]);
     } catch (err) {
       if (imagePath && !saved) await cleanupImages(POST_IMAGE_BUCKET, [imagePath]);
       setError(commentErrorText(err));
@@ -1467,8 +1376,7 @@ export default function App() {
     setBusy('comment-edit'); setError('');
     let uploadedPath = '';
     let saved = false;
-    // imagePath is already empty when the photo was removed or replaced.
-    const oldImagePath = current.originalImagePath;
+    const oldImagePath = current.imagePath;
     try {
       if (current.image) uploadedPath = await uploadCommentImage(current.image.file);
       const { data, error: err } = await supabase.from('comments')
@@ -1496,20 +1404,12 @@ export default function App() {
       if (err) throw err;
       if (!data?.length) throw new Error(t('errAction'));
       if (comment.image_path) await cleanupImages(POST_IMAGE_BUCKET, [comment.image_path]);
-      await Promise.all([loadComments(postId), loadCommunity(), refreshPostCount(postId)]);
+      await Promise.all([loadComments(postId), loadCommunity()]);
     } catch (err) { setError(commentErrorText(err)); }
     finally { setBusy(''); }
   }
-  // Switching conversations abandons a half-written reply or edit and swaps in
-  // the new contact's own draft. Passing a draft replaces whatever was there.
-  function selectRecipient(id, draft) {
-    if (id !== recipient || draft !== undefined) {
-      if (recipient && id !== recipient) messageDrafts.current[recipient] = editingMessage ? '' : messageText;
-      setReplyToMessage(null); setEditingMessage(null);
-      setMessageText(draft ?? messageDrafts.current[id] ?? '');
-    }
-    setRecipient(id);
-  }
+  // Switching conversations abandons any half-written reply/edit.
+  useEffect(() => { setReplyToMessage(null); setEditingMessage(null); }, [recipient]);
   function messageActionError(err) {
     if (err instanceof MessageActionsSetupError) return t('errMessageActionsSetup');
     return err.message || t('errMessage');
@@ -1518,26 +1418,24 @@ export default function App() {
     e.preventDefault(); const body = messageText.trim();
     if (!recipient || !body || body.length > MAX_MESSAGE) return;
     if (!recipientFingerprint) { setError(t('contactKeyMissing')); return; }
-    const target = recipient;
     setBusy('message'); setError('');
     try {
       if (editingMessage) {
         await editEncryptedMessage(supabase, userId, editingMessage, body, chatIdentity);
+        setEditingMessage(null);
       } else {
         const meta = replyToMessage ? {
           replyTo: { id: replyToMessage.id, senderId: replyToMessage.sender_id, snippet: replyToMessage.text },
         } : null;
         await sendEncryptedMessage(supabase, userId, recipient, body, chatIdentity, recipientFingerprint, meta);
+        setReplyToMessage(null);
       }
-      // Another chat may have been opened while this was sending; leave its text alone.
-      if (recipientRef.current !== target) { delete messageDrafts.current[target]; return; }
-      setEditingMessage(null); setReplyToMessage(null); setMessageText('');
-      await loadMessages();
+      setMessageText(''); await loadMessages();
     } catch (err) { setError(messageActionError(err)); }
     finally { setBusy(''); }
   }
   function startReplyMessage(message) {
-    if (editingMessage) { setEditingMessage(null); setMessageText(''); }
+    setEditingMessage(null);
     setReplyToMessage(message);
   }
   function startEditMessage(message) {
@@ -1603,21 +1501,8 @@ export default function App() {
     try {
       const identity = await recoverChatIdentityWithPassword(supabase, userId, restorePassword);
       if (!identity) { setPwRestoreError(t('noPasswordBackup')); return; }
-      // The typed password may be the one from before an account-password
-      // change: it opened the backup, but the backup must not stay locked
-      // to it. When this session knows the current sign-in password (already
-      // verified by Supabase auth) and it differs, re-wrap the backup under
-      // it so the next device accepts the new password. Never replace the
-      // known current password with the older typed one.
-      const signInPassword = signInPasswordRef.current;
-      let backupOpensWithCurrent = !signInPassword || signInPassword === restorePassword;
-      if (signInPassword && signInPassword !== restorePassword) {
-        backupOpensWithCurrent = await refreshPasswordBackupAfterRestore(
-          supabase, userId, identity, signInPassword, identity.recoveryCode);
-      }
-      if (!signInPassword) signInPasswordRef.current = restorePassword;
-      setChatIdentity(identity); setRestorePassword('');
-      if (backupOpensWithCurrent) setPwBackup('current');
+      signInPasswordRef.current = restorePassword;
+      setChatIdentity(identity); setRestorePassword(''); setPwBackup('current');
     } catch (err) {
       // A wrong password must only show the localized hint — the recovery
       // code form below stays untouched and fully usable.
@@ -1625,16 +1510,9 @@ export default function App() {
       else setError(err.message || t('errMessage'));
     } finally { setBusy(''); }
   }
-  // The password is about to lock a chat backup, so make sure it is the real one.
-  async function confirmRevealPassword() {
-    const { error: err } = await supabase.auth.signInWithPassword({ email: session.user.email, password: revealPassword });
-    if (err) throw err.code === 'invalid_credentials' || err.status === 400 ? new Error(t('errWrongPassword')) : err;
-    signInPasswordRef.current = revealPassword;
-  }
   async function showRecoveryCode(e) {
     e.preventDefault(); setBusy('reveal-code'); setRevealError('');
     try {
-      await confirmRevealPassword();
       const result = await revealRecoveryCode(supabase, userId, revealPassword);
       if (result.status === 'ok') {
         setRevealedCode(result.recoveryCode); setRevealNeedsCode(false); setPwBackup('current');
@@ -1646,14 +1524,15 @@ export default function App() {
       } else {
         setRevealError(t('recoveryCodeUnavailable'));
       }
-    } catch (err) { setRevealError(err.message || t('errAction')); }
-    finally { setBusy(''); }
+    } catch (err) {
+      if (err instanceof PasswordBackupError) setRevealError(t('wrongPasswordRestore'));
+      else setRevealError(err.message || t('errAction'));
+    } finally { setBusy(''); }
   }
   async function saveAndShowRecoveryCode(e) {
     e.preventDefault(); setBusy('reveal-code-save'); setRevealError('');
     const code = revealCodeInput.trim();
     try {
-      await confirmRevealPassword();
       const saved = await createPasswordBackupFromCode(supabase, userId, code, revealPassword);
       if (!saved) { setRevealError(t('recoveryCodeUnavailable')); return; }
       // The code the user just typed is verified by createPasswordBackupFromCode
@@ -1691,19 +1570,41 @@ export default function App() {
     catch { /* storage unavailable: the notice returns after a reload */ }
     setRecipientKeyChanged(false);
   }
-  async function toggleBlock() {
-    if (!recipient) return;
-    const blocked = blockedIds.includes(recipient);
+  // Blocking works from the DM header and from a profile page; the
+  // target defaults to the open conversation's recipient.
+  async function toggleBlock(targetId = recipient) {
+    if (!targetId || targetId === userId) return;
+    const blocked = blockedIds.includes(targetId);
     setBusy('block'); setError('');
     try {
       const operation = blocked
-        ? supabase.from('user_blocks').delete().eq('blocker_id', userId).eq('blocked_id', recipient)
-        : supabase.from('user_blocks').insert({ blocker_id: userId, blocked_id: recipient });
+        ? supabase.from('user_blocks').delete().eq('blocker_id', userId).eq('blocked_id', targetId)
+        : supabase.from('user_blocks').insert({ blocker_id: userId, blocked_id: targetId });
       const { error: err } = await operation;
       if (err) throw err;
-      setBlockedIds(prev => blocked ? prev.filter(id => id !== recipient) : [...prev, recipient]);
+      setBlockedIds(prev => blocked ? prev.filter(id => id !== targetId) : [...prev, targetId]);
     } catch (err) { setError(err.message || t('errAction')); }
     finally { setBusy(''); }
+  }
+  // One emoji reaction per person per DM message; tapping the same
+  // emoji again removes it. Optimistic, rolled back on failure.
+  async function toggleMessageReaction(message, pickedEmoji) {
+    const current = (messageReactions.get(message.id) || []).find(r => r.user_id === userId)?.emoji || null;
+    const next = nextReaction(current, pickedEmoji);
+    setReactionPickerFor('');
+    const apply = emoji => setMessageReactions(prev => {
+      const copy = new Map(prev);
+      const others = (copy.get(message.id) || []).filter(r => r.user_id !== userId);
+      copy.set(message.id, emoji ? [...others, { emoji, user_id: userId }] : others);
+      return copy;
+    });
+    apply(next);
+    try {
+      await setMessageReaction(supabase, userId, message.id, next);
+    } catch (err) {
+      apply(current);
+      setError(err instanceof MessageReactionsSetupError ? t('errReactionSetup') : (err.message || t('errAction')));
+    }
   }
   function openNotification(n) {
     if (n.kind === 'follow') { openProfile(n.actor); return; }
@@ -1737,63 +1638,9 @@ export default function App() {
   async function sendShare(person) {
     const post = shareTarget;
     setShareTarget(null); setShareQuery('');
-    selectRecipient(person.id, `${t('sharedPostIntro')}\n${postLink(post.id)}`); setTab('messages');
+    setRecipient(person.id); setTab('messages');
+    setMessageText(`${t('sharedPostIntro')}\n${postLink(post.id)}`);
     setFlash(t('shareDraftReady'));
-  }
-  // Instagram-style heart on a comment: optimistic toggle, rolled back on error.
-  async function toggleCommentLike(comment) {
-    const liked = commentLikeState.mine.includes(comment.id);
-    setCommentLikeState(prev => toggleCommentLikeState(prev, comment.id));
-    const { error: err } = liked
-      ? await supabase.from('comment_likes').delete().eq('comment_id', comment.id).eq('user_id', userId)
-      : await supabase.from('comment_likes').insert({ comment_id: comment.id, user_id: userId });
-    if (err) {
-      setCommentLikeState(prev => toggleCommentLikeState(prev, comment.id));
-      if (/PGRST205|42P01|comment_likes/.test(`${err.code} ${err.message}`)) {
-        setCommentLikesReady(false);
-        setError(t('errCommentLikesSetup'));
-      } else setError(err.message || t('errAction'));
-    }
-  }
-  // Who hearted this post: fetched fresh each time the count is tapped.
-  async function openLikers(post) {
-    setLikersTarget({ post, people: [], loading: true });
-    const { data, error: err } = await supabase.from('likes')
-      .select('user_id').eq('post_id', post.id);
-    if (err) { setLikersTarget(null); setError(err.message || t('errAction')); return; }
-    const ids = [...new Set((data || []).map(l => l.user_id))];
-    let people = [];
-    if (ids.length) {
-      const { data: profiles, error: profileError } = await supabase
-        .from('profiles').select('*').in('id', ids);
-      if (profileError) { setLikersTarget(null); setError(profileError.message); return; }
-      people = profiles || [];
-      setProfiles(prev => [...new Map([...prev, ...people].map(p => [p.id, p])).values()]);
-    }
-    setLikersTarget(prev => (prev?.post.id === post.id ? { post, people, loading: false } : prev));
-  }
-  // Share a school-wide post to my own profile/feed as a quote-repost.
-  async function shareToProfile(e) {
-    e.preventDefault();
-    const post = shareToFeedTarget;
-    if (!post || busy !== '') return;
-    setBusy('share'); setError('');
-    try {
-      const { error: err } = await supabase.rpc('create_shared_post', {
-        p_body: shareCaption.trim(), p_quoted_post_id: post.id,
-      });
-      if (err) {
-        if (err.code === 'PGRST202' || /could not find the function/i.test(err.message || '')) {
-          throw new Error(t('errShareSetup'));
-        }
-        throw err;
-      }
-      setShareToFeedTarget(null); setShareCaption('');
-      setFlash(t('sharedToProfile'));
-      await loadCommunity();
-      setTab('feed'); window.scrollTo({ top: 0 });
-    } catch (err) { setError(err.message || t('errAction')); }
-    finally { setBusy(''); }
   }
   const loadFocusPost = useCallback(async id => {
     const { data, error: err } = await supabase.from('posts').select('*').eq('id', id).maybeSingle();
@@ -1838,7 +1685,7 @@ export default function App() {
     window.scrollTo({ top: 0 });
   }
   function openConversation(p) {
-    messageRequest.current += 1; setMessages([]); setSelectedProfile(p); selectRecipient(p.id); setTab('messages');
+    messageRequest.current += 1; setMessages([]); setSelectedProfile(p); setRecipient(p.id); setTab('messages');
   }
   const toggleFollow = id => mutate('follow', () => (followingIds.has(id)
     ? supabase.from('follows').delete().eq('follower_id', userId).eq('following_id', id)
@@ -1854,13 +1701,6 @@ export default function App() {
     setEditing(true);
   }
   const setField = key => e => setForm(prev => ({ ...prev, [key]: e.target.value }));
-  async function togglePush() {
-    setPushError(''); setBusy('push');
-    try { setPushStatus(pushStatus === 'on' ? await disablePush(supabase) : await enablePush(supabase, lang)); }
-    catch { setPushError(t('pushError')); setPushStatus(await pushState().catch(() => 'off')); }
-    finally { setBusy(''); }
-  }
-
   async function saveProfile(e) {
     e.preventDefault(); setError('');
     if (!form.display_name.trim()) { setError(t('errSignupFields')); return; }
@@ -1883,30 +1723,6 @@ export default function App() {
     await Promise.all([loadProfile(userId), loadCommunity()]);
   }
   const closePasswordForm = () => { setChangingPassword(false); setPasswordForm({ current: '', next: '', confirm: '' }); };
-  // After the account password changes, make the chat backup open with the new one.
-  // This works while the browser holds the recovery code; otherwise the code restores chats.
-  async function syncChatBackup(password) {
-    signInPasswordRef.current = password;
-    try {
-      const identity = await ensureChatIdentity(supabase, userId, password);
-      const status = identity.fingerprint ? await passwordBackupStatus(supabase, userId, identity.fingerprint) : 'unknown';
-      if (communityUser.current !== userId) return;
-      setChatIdentity(identity); setPwBackup(status);
-    } catch { /* chat stays as it was */ }
-  }
-  // Signing out removes the chat key and recovery code from this browser, so warn
-  // first if that could be the only copy.
-  async function signOut() {
-    const finish = async () => {
-      await disablePush(supabase).catch(() => {}); // stop this device getting the next person's notifications
-      const { error: err } = await supabase.auth.signOut();
-      if (err) { setError(err.message); return; }
-      signInPasswordRef.current = '';
-      await clearLocalChatIdentity(userId).catch(() => {});
-    };
-    if (await hasUnsavedRecoveryCode(userId).catch(() => false)) askConfirm(t('confirmSignOutNoBackup'), t('signOut'), finish);
-    else await finish();
-  }
   async function changePassword(e) {
     e.preventDefault(); setError('');
     const { current, next, confirm } = passwordForm;
@@ -1928,53 +1744,11 @@ export default function App() {
         await rewrapPasswordBackup(supabase, userId, chatIdentityRef.current.publicKey, current, next)
           .catch(() => false);
       }
-      await syncChatBackup(next);
       closePasswordForm(); setFlash(t('passwordChanged'));
     } finally { setBusy(''); }
   }
   // A person's avatar + name, clickable to open their profile.
   const linkProps = id => ({ onOpen: () => openProfile(id), title: t('viewProfile') });
-  // Used by post cards and by the group thread, which draws its own bubbles.
-  function renderPostEditForm() {
-    // Members can't see posts from before they joined, so a post can't move into
-    // a group its author joined later (0027_edit_privacy_and_blocks.sql).
-    const editGroupChoices = groups.filter(group => group.id === editingPost.groupId || groupMembers.some(member =>
-      member.group_id === group.id && member.user_id === userId && Date.parse(member.joined_at) <= Date.parse(editingPost.createdAt)));
-    return <form className="post-edit" onSubmit={saveEditPost}>
-      <textarea aria-label={t('editPost')} value={editingPost.body} maxLength={MAX_POST} rows={3} onChange={e => setEditingPost(prev => ({ ...prev, body: e.target.value }))}/>
-      <div className="audience-inline">
-        <select aria-label={t('postAudience')} value={editingPost.audience} disabled={busy !== ''} onChange={e => {
-          const audience = e.target.value;
-          setEditingPost(prev => {
-            if (audience === 'school') return { ...prev, audience };
-            dropPreviews(prev.added);
-            return { ...prev, audience, keep: [], added: [] };
-          });
-          setEditAudienceQuery('');
-        }}>
-          <option value="school">{t('audienceSchool')}</option>
-          <option value="selected">{t('audienceSelected')}</option>
-          <option value="group">{t('audienceGroup')}</option>
-        </select>
-        {editingPost.audience === 'selected' && <div className="audience-detail">
-          <input aria-label={t('chooseStudents')} value={editAudienceQuery} disabled={busy !== ''} onChange={e => setEditAudienceQuery(e.target.value)} placeholder={t('chooseStudents')}/>
-          {editingPost.recipients.length > 0 && <div className="selected-chips">{editingPost.recipients.map(person => <button type="button" key={person.id} className="tag" disabled={busy !== ''} onClick={() => setEditingPost(prev => ({ ...prev, recipients: prev.recipients.filter(recipient => recipient.id !== person.id) }))} aria-label={t('removeRecipient', { name: display(person) })}><Name profile={person}/> ×</button>)}</div>}
-          {editAudienceQuery.trim() && <div className="audience-results">{editAudienceMatches.filter(person => !editingPost.recipients.some(recipient => recipient.id === person.id)).map(person => <button type="button" key={person.id} onClick={() => { setEditingPost(prev => ({ ...prev, recipients: [...prev.recipients, person] })); setEditAudienceQuery(''); }}><Avatar profile={person}/><span><Name profile={person}/> <small translate="no">@{person.handle}</small></span></button>)}</div>}
-        </div>}
-        {editingPost.audience === 'group' && <select aria-label={t('chooseGroup')} value={editingPost.groupId} disabled={busy !== ''} onChange={e => setEditingPost(prev => ({ ...prev, groupId: e.target.value }))}><option value="">{t('chooseGroup')}</option>{editGroupChoices.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}</select>}
-        {editingPost.audience !== 'school' && <small className="muted">{t('restrictedTextOnly')}</small>}
-      </div>
-      {(editingPost.keep.length + editingPost.added.length) > 0 && <div className="image-previews">
-        {editingPost.keep.map(p => <div className="image-preview" key={p}><img src={publicUrl(POST_IMAGE_BUCKET, p)} alt=""/><button type="button" className="preview-remove" aria-label={t('removeImage')} title={t('removeImage')} onClick={() => setEditingPost(prev => ({ ...prev, keep: prev.keep.filter(k => k !== p) }))}><X size={15}/></button></div>)}
-        {editingPost.added.map((item, i) => <div className="image-preview" key={item.preview}><img src={item.preview} alt=""/><button type="button" className="preview-remove" aria-label={t('removeImage')} title={t('removeImage')} onClick={() => setEditingPost(prev => { dropPreviews([item]); return { ...prev, added: prev.added.filter((_, j) => j !== i) }; })}><X size={15}/></button></div>)}
-      </div>}
-      <div className="composer-footer"><div className="composer-tools">
-        {editingPost.audience === 'school' && <button type="button" className="icon-button" disabled={busy !== '' || editingPost.keep.length + editingPost.added.length >= MAX_IMAGES} onClick={() => editImageInput.current?.click()} aria-label={t('addImage')} title={t('addImage')}><ImagePlus size={20}/></button>}
-        <input ref={editImageInput} type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden onChange={e => pickImages(e, editingPost.keep.length + editingPost.added.length, items => setEditingPost(prev => ({ ...prev, added: [...prev.added, ...items] })))}/>
-        <small>{editingPost.body.length}/{MAX_POST}</small>
-      </div><div className="form-actions-inline"><button type="button" className="secondary" disabled={busy !== ''} onClick={cancelEditPost}>{t('cancel')}</button><button className="primary" disabled={busy !== '' || (!editingPost.body.trim() && !editingPost.keep.length && !editingPost.added.length)}>{busy === 'edit' ? t('saving') : t('saveProfile')}</button></div></div>
-    </form>;
-  }
   function renderPost(post) {
     const author = profileMap.get(post.author_id);
     const count = counts.find(c => c.post_id === post.id);
@@ -1997,15 +1771,47 @@ export default function App() {
         </div>}
       </div>
       <div className="post-audience"><span className="tag">{post.audience === 'group' ? t('audienceGroupNamed', { name: groups.find(group => group.id === post.group_id)?.name || t('audienceGroup') }) : post.audience === 'selected' ? t('audienceSelected') : t('audienceSchool')}</span></div>
-      {editing ? renderPostEditForm() : <>
+      {editing ? <form className="post-edit" onSubmit={saveEditPost}>
+        <textarea aria-label={t('editPost')} value={editingPost.body} maxLength={MAX_POST} rows={3} onChange={e => setEditingPost(prev => ({ ...prev, body: e.target.value }))}/>
+        <div className="audience-inline">
+          <select aria-label={t('postAudience')} value={editingPost.audience} disabled={busy !== ''} onChange={e => {
+            const audience = e.target.value;
+            setEditingPost(prev => {
+              if (audience === 'school') return { ...prev, audience };
+              dropPreviews(prev.added);
+              return { ...prev, audience, keep: [], added: [] };
+            });
+            setEditAudienceQuery('');
+          }}>
+            <option value="school">{t('audienceSchool')}</option>
+            <option value="selected">{t('audienceSelected')}</option>
+            <option value="group">{t('audienceGroup')}</option>
+          </select>
+          {editingPost.audience === 'selected' && <div className="audience-detail">
+            <input aria-label={t('chooseStudents')} value={editAudienceQuery} disabled={busy !== ''} onChange={e => setEditAudienceQuery(e.target.value)} placeholder={t('chooseStudents')}/>
+            {editingPost.recipients.length > 0 && <div className="selected-chips">{editingPost.recipients.map(person => <button type="button" key={person.id} className="tag" disabled={busy !== ''} onClick={() => setEditingPost(prev => ({ ...prev, recipients: prev.recipients.filter(recipient => recipient.id !== person.id) }))} aria-label={t('removeRecipient', { name: display(person) })}><Name profile={person}/> ×</button>)}</div>}
+            {editAudienceQuery.trim() && <div className="audience-results">{editAudienceMatches.filter(person => !editingPost.recipients.some(recipient => recipient.id === person.id)).map(person => <button type="button" key={person.id} onClick={() => { setEditingPost(prev => ({ ...prev, recipients: [...prev.recipients, person] })); setEditAudienceQuery(''); }}><Avatar profile={person}/><span><Name profile={person}/> <small translate="no">@{person.handle}</small></span></button>)}</div>}
+          </div>}
+          {editingPost.audience === 'group' && <select aria-label={t('chooseGroup')} value={editingPost.groupId} disabled={busy !== ''} onChange={e => setEditingPost(prev => ({ ...prev, groupId: e.target.value }))}><option value="">{t('chooseGroup')}</option>{groups.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}</select>}
+          {editingPost.audience !== 'school' && <small className="muted">{t('restrictedTextOnly')}</small>}
+        </div>
+        {(editingPost.keep.length + editingPost.added.length) > 0 && <div className="image-previews">
+          {editingPost.keep.map(p => <div className="image-preview" key={p}><img src={publicUrl(POST_IMAGE_BUCKET, p)} alt=""/><button type="button" className="preview-remove" aria-label={t('removeImage')} title={t('removeImage')} onClick={() => setEditingPost(prev => ({ ...prev, keep: prev.keep.filter(k => k !== p) }))}><X size={15}/></button></div>)}
+          {editingPost.added.map((item, i) => <div className="image-preview" key={item.preview}><img src={item.preview} alt=""/><button type="button" className="preview-remove" aria-label={t('removeImage')} title={t('removeImage')} onClick={() => setEditingPost(prev => { dropPreviews([item]); return { ...prev, added: prev.added.filter((_, j) => j !== i) }; })}><X size={15}/></button></div>)}
+        </div>}
+        <div className="composer-footer"><div className="composer-tools">
+          {editingPost.audience === 'school' && <button type="button" className="icon-button" disabled={busy !== '' || editingPost.keep.length + editingPost.added.length >= MAX_IMAGES} onClick={() => editImageInput.current?.click()} aria-label={t('addImage')} title={t('addImage')}><ImagePlus size={20}/></button>}
+          <input ref={editImageInput} type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden onChange={e => pickImages(e, editingPost.keep.length + editingPost.added.length, items => setEditingPost(prev => ({ ...prev, added: [...prev.added, ...items] })))}/>
+          <small>{editingPost.body.length}/{MAX_POST}</small>
+        </div><div className="form-actions-inline"><button type="button" className="secondary" disabled={busy !== ''} onClick={cancelEditPost}>{t('cancel')}</button><button className="primary" disabled={busy !== '' || (!editingPost.body.trim() && !editingPost.keep.length && !editingPost.added.length)}>{busy === 'edit' ? t('saving') : t('saveProfile')}</button></div></div>
+      </form> : <>
         {post.quoted_body && <div className="quote-block"><small><Name profile={profileMap.get(post.quoted_author_id)}/></small><p>{snip(post.quoted_body, 140)}</p></div>}
         {post.body && <TranslatableText text={post.body} t={t} lang={lang} className="post-body"/>}
         {images.length > 0 && <div className={`post-images count-${Math.min(images.length, 4)}`}>{images.slice(0, 4).map((p, i) => <button type="button" key={p} className="post-image-cell" onClick={() => setLightbox({ paths: images, index: i, post })} aria-label={t('openImage', { i: i + 1, n: images.length })}><img src={publicUrl(POST_IMAGE_BUCKET, p)} alt={t('postImageAlt')} loading="lazy"/></button>)}</div>}
       </>}
-      <div className="post-actions"><span className="like-wrap"><button className={liked ? 'active' : ''} disabled={busy !== ''} aria-label={liked ? t('unlikePost') : t('likePost')} onClick={() => mutate('like', () => liked ? supabase.from('likes').delete().eq('post_id', post.id).eq('user_id', userId) : supabase.from('likes').insert({ post_id: post.id, user_id: userId }))}><Heart size={18} fill={liked ? 'currentColor' : 'none'}/></button><button type="button" className="like-count" disabled={!(count?.like_count > 0)} aria-label={t('likedBy')} title={t('likedBy')} onClick={() => openLikers(post)}>{count?.like_count ?? 0}</button></span><button aria-expanded={!!openComments[post.id]} onClick={() => { if (!openComments[post.id]) loadComments(post.id); setOpenComments(prev => ({ ...prev, [post.id]: !prev[post.id] })); }}><MessageCircle size={18}/>{count?.comment_count ?? 0}</button><button className={saved ? 'active' : ''} disabled={busy !== ''} aria-label={saved ? t('unsavePost') : t('savePost')} title={saved ? t('unsavePost') : t('savePost')} onClick={() => toggleSavedPost(post)}><Bookmark size={18} fill={saved ? 'currentColor' : 'none'}/></button>
+      <div className="post-actions"><button className={liked ? 'active' : ''} disabled={busy !== ''} aria-label={liked ? t('unlikePost') : t('likePost')} onClick={() => mutate('like', () => liked ? supabase.from('likes').delete().eq('post_id', post.id).eq('user_id', userId) : supabase.from('likes').insert({ post_id: post.id, user_id: userId }))}><Heart size={18} fill={liked ? 'currentColor' : 'none'}/>{count?.like_count ?? 0}</button><button aria-expanded={!!openComments[post.id]} onClick={() => { if (!openComments[post.id]) loadComments(post.id); setOpenComments(prev => ({ ...prev, [post.id]: !prev[post.id] })); }}><MessageCircle size={18}/>{count?.comment_count ?? 0}</button><button className={saved ? 'active' : ''} disabled={busy !== ''} aria-label={saved ? t('unsavePost') : t('savePost')} title={saved ? t('unsavePost') : t('savePost')} onClick={() => toggleSavedPost(post)}><Bookmark size={18} fill={saved ? 'currentColor' : 'none'}/></button>
         <div className="share-wrap"><button aria-label={t('share')} title={t('share')} aria-haspopup="menu" aria-expanded={menuPost === `share:${post.id}`} onClick={e => { e.stopPropagation(); setMenuPost(menuPost === `share:${post.id}` ? '' : `share:${post.id}`); }}><Share2 size={18}/> {t('share')}</button>
           {menuPost === `share:${post.id}` && <div className="menu panel share-menu" role="menu">
-            {post.audience === 'school' && <button role="menuitem" onClick={() => { setMenuPost(''); setShareCaption(''); setShareToFeedTarget(post); }}><Share2 size={16}/> {t('shareToProfile')}</button>}
             <button role="menuitem" onClick={() => copyPostLink(post)}><Link size={16}/> {t('copyLink')}</button>
             <button role="menuitem" onClick={() => { setMenuPost(''); setShareTarget(post); }}><Send size={16}/> {t('sendInMessage')}</button>
             {typeof navigator.share === 'function' && <button role="menuitem" onClick={() => nativeShare(post)}><Share2 size={16}/> {t('shareVia')}</button>}
@@ -2050,7 +1856,6 @@ export default function App() {
                 {c.image_path && <img className="comment-image" src={publicUrl(POST_IMAGE_BUCKET, c.image_path)} alt={t('commentImageAlt')} loading="lazy"/>}
                 {c.sticker_id && <div className="comment-sticker">{COMMENT_STICKERS.find(item => item.id === c.sticker_id)?.emoji}</div>}
               </>}
-              {!isEditing && commentLikesReady && <button type="button" className={`comment-like ${commentLikeState.mine.includes(c.id) ? 'active' : ''}`} aria-label={commentLikeState.mine.includes(c.id) ? t('unlikeComment') : t('likeComment')} title={commentLikeState.mine.includes(c.id) ? t('unlikeComment') : t('likeComment')} onClick={() => toggleCommentLike(c)}><Heart size={14} fill={commentLikeState.mine.includes(c.id) ? 'currentColor' : 'none'}/>{commentLikeState.counts[c.id] > 0 && <span>{commentLikeState.counts[c.id]}</span>}</button>}
             </div>
           </div>;
         })}
@@ -2094,8 +1899,8 @@ export default function App() {
           </div>
           <div className="profile-actions">
             {isMe
-              ? <>{!editing && <button className="secondary" onClick={startEdit}><Pencil size={16}/> {t('editProfile')}</button>}{!changingPassword && <button className="secondary" onClick={() => setChangingPassword(true)}><KeyRound size={16}/> {t('changePassword')}</button>}<button className="secondary" onClick={signOut}><LogOut size={16}/> {t('signOut')}</button></>
-              : <><button className={followingIds.has(p.id) ? 'secondary' : 'primary'} disabled={busy !== ''} onClick={() => toggleFollow(p.id)}>{followingIds.has(p.id) ? <UserCheck size={16}/> : <UserPlus size={16}/>} {followingIds.has(p.id) ? t('following') : t('follow')}</button><button className="secondary" onClick={() => openConversation(p)}><Mail size={16}/> {t('message')}</button></>}
+              ? <>{!editing && <button className="secondary" onClick={startEdit}><Pencil size={16}/> {t('editProfile')}</button>}{!changingPassword && <button className="secondary" onClick={() => setChangingPassword(true)}><KeyRound size={16}/> {t('changePassword')}</button>}</>
+              : <><button className={followingIds.has(p.id) ? 'secondary' : 'primary'} disabled={busy !== ''} onClick={() => toggleFollow(p.id)}>{followingIds.has(p.id) ? <UserCheck size={16}/> : <UserPlus size={16}/>} {followingIds.has(p.id) ? t('following') : t('follow')}</button><button className="secondary" onClick={() => openConversation(p)}><Mail size={16}/> {t('message')}</button><button className="secondary block-button" disabled={busy !== ''} onClick={() => toggleBlock(p.id)}><Ban size={16}/> {blockedIds.includes(p.id) ? t('unblock') : t('block')}</button></>}
           </div>
         </div>
         <h2 className="profile-name"><Name profile={p}/></h2>
@@ -2130,14 +1935,6 @@ export default function App() {
         </div>
         <div className="form-actions"><button type="button" className="secondary" onClick={closePasswordForm}>{t('cancel')}</button><button className="primary" disabled={busy !== ''}>{busy === 'password' ? t('saving') : t('savePassword')}</button></div>
       </form>}
-      {isMe && <section className="profile-form panel">
-        <h2><Bell size={18}/> {t('pushTitle')}</h2>
-        <p className="muted">{t('pushNote')}</p>
-        {pushStatus === 'unsupported' ? <p className="muted">{needsHomeScreen() ? t('pushIosHint') : t('pushUnsupported')}</p>
-          : pushStatus === 'blocked' ? <p className="muted">{t('pushBlocked')}</p>
-          : <div className="form-actions">{pushStatus === 'on' && <span className="muted">{t('pushOn')}</span>}<button type="button" className={pushStatus === 'on' ? 'secondary' : 'primary'} disabled={busy !== ''} onClick={togglePush}>{busy === 'push' ? t('pleaseWait') : pushStatus === 'on' ? t('pushDisable') : t('pushEnable')}</button></div>}
-        {pushError && <p className="error-text" role="alert">{pushError}</p>}
-      </section>}
       {isMe && chatIdentity?.status === 'ready' && <section className="profile-form panel">
         <h2>{t('recoveryCode')}</h2>
         <p className="muted">{t('recoveryCodeProfileNote')}</p>
@@ -2194,7 +1991,6 @@ export default function App() {
       if (authors.error) throw authors.error;
       if (request !== groupHistoryRequest.current) return;
       if (older && threadRef.current) historyScroll.current = { height: threadRef.current.scrollHeight, top: threadRef.current.scrollTop };
-      refreshReactions('grp', page.map(post => post.id));
       setGroupHistory(history => {
         const retained = older && history.id === groupId ? history : { posts: [], authors: [] };
         const merged = new Map([...retained.posts, ...page].map(post => [post.id, post]));
@@ -2243,7 +2039,7 @@ export default function App() {
   });
   if (!supabase) return <div className="auth-wrap"><div className="auth-card"><div className="brand">CampConnect</div><h1>{t('connectDbTitle')}</h1><p className="muted">{t('connectDbBody')}</p></div></div>;
   if (checking) return <div className="center-state">{t('loadingApp')}</div>;
-  if (session && recovering) return <><NewPassword t={t} lang={lang} onChangeLang={changeLang} theme={theme} onToggleTheme={toggleTheme} onDone={password => { syncChatBackup(password); setRecovering(false); window.history.replaceState(null, '', window.location.pathname); setFlash(t('passwordChanged')); }}/>{notice && <div className="toast" role="status">{notice}</div>}</>;
+  if (session && recovering) return <><NewPassword t={t} lang={lang} onChangeLang={changeLang} theme={theme} onToggleTheme={toggleTheme} onDone={() => { setRecovering(false); window.history.replaceState(null, '', window.location.pathname); setFlash(t('passwordChanged')); }}/>{notice && <div className="toast" role="status">{notice}</div>}</>;
   if (!session) return <><Auth notify={setNotice} t={t} lang={lang} onChangeLang={changeLang} theme={theme} onToggleTheme={toggleTheme} onSignInPassword={pw => { signInPasswordRef.current = pw; }}/>{notice && <div className="toast" role="status">{notice}</div>}</>;
   return <div className="app-shell">
     <aside className="sidebar">
@@ -2251,9 +2047,9 @@ export default function App() {
       <nav aria-label={t('mainNav')}>{[['feed', Home], ['notifications', Bell], ['people', Users], ['groups', UsersRound], ['messages', Mail], ['saved', Bookmark], ['profile', User]].map(([id, Icon]) => {
         // "Profile" in the menu means my own profile; viewing someone else's highlights nothing.
         const current = id === 'profile' ? tab === 'profile' && viewProfileId === userId : tab === id;
-        return <button key={id} title={navTitles[id]} className={`nav-link ${current ? 'selected' : ''}`} aria-current={current ? 'page' : undefined} onClick={() => (id === 'profile' ? openProfile(userId) : setTab(id))}><Icon size={20} aria-hidden="true"/><span className="nav-label">{navTitles[id]}</span>{badges[id] > 0 && <span className="badge" aria-label={t('newCount', { n: badges[id] })}>{badgeText(badges[id])}</span>}</button>;
+        return <button key={id} className={`nav-link ${current ? 'selected' : ''}`} aria-current={current ? 'page' : undefined} onClick={() => (id === 'profile' ? openProfile(userId) : setTab(id))}><Icon size={20}/>{navTitles[id]}{badges[id] > 0 && <span className="badge" aria-label={t('newCount', { n: badges[id] })}>{badgeText(badges[id])}</span>}</button>;
       })}</nav>
-      <div className="sidebar-bottom"><div className="prefs"><LangToggle t={t} lang={lang} onChange={changeLang}/><ThemeToggle t={t} theme={theme} onToggle={toggleTheme}/></div><div className="account-row"><button type="button" className="account" onClick={() => openProfile(userId)} title={t('viewProfile')}><Avatar profile={mine}/><div><strong><Name profile={mine}/></strong><small translate="no">@{mine?.handle || '...'}</small></div></button><button className="icon-button" aria-label={t('signOut')} title={t('signOut')} onClick={signOut}><LogOut size={18}/></button></div></div>
+      <div className="sidebar-bottom"><div className="prefs"><LangToggle t={t} lang={lang} onChange={changeLang}/><ThemeToggle t={t} theme={theme} onToggle={toggleTheme}/></div><div className="account-row"><button type="button" className="account" onClick={() => openProfile(userId)} title={t('viewProfile')}><Avatar profile={mine}/><div><strong><Name profile={mine}/></strong><small translate="no">@{mine?.handle || '...'}</small></div></button><button className="icon-button" aria-label={t('signOut')} title={t('signOut')} onClick={async () => { const { error: err } = await supabase.auth.signOut(); if (err) setError(err.message); else { signInPasswordRef.current = ''; await clearLocalChatIdentity(userId).catch(() => {}); } }}><LogOut size={18}/></button></div></div>
     </aside>
     <main className="main-panel">
       <header className="main-header"><div><p className="eyebrow">{t('yourCommunity')}</p><h1>{viewingOther ? <Name profile={profileMap.get(viewProfileId) || profileView.data}/> : navTitles[tab]}</h1></div>{tab === 'feed' && !viewingOther && <div className="home-magic" role="img" aria-label="A paper plane carries messages between the Gaigo and IT College logos">
@@ -2359,10 +2155,9 @@ export default function App() {
               {groupPosts.map(post => { const mine = post.author_id === userId; const author = profileMap.get(post.author_id);
                 return <div key={post.id} className={`message-row ${mine ? 'mine' : ''}`} id={`post-${post.id}`}>
                   {!mine && <small className="group-sender"><Avatar profile={author}/> <Name profile={author}/></small>}
-                  {editingPost?.id === post.id ? renderPostEditForm() : <div className="message-line"><div className={`message ${mine ? 'mine' : ''}`} onPointerDown={() => startLongPress(`grp:${post.id}`)} onPointerUp={cancelLongPress} onPointerLeave={cancelLongPress} onPointerMove={cancelLongPress} onContextMenu={e => e.preventDefault()}>{post.quoted_body && <div className="quote-block"><small><Name profile={profileMap.get(post.quoted_author_id)}/></small><p>{snip(post.quoted_body, 140)}</p></div>}<p>{renderMessageBody(post.body)}</p>{postImagePaths(post).length > 0 && <div className="group-bubble-images">{postImagePaths(post).map(img => <img key={img} src={publicUrl(POST_IMAGE_BUCKET, img)} alt={t('postImageAlt')}/>)}</div>}
+                  <div className="message-line"><div className={`message ${mine ? 'mine' : ''}`} onPointerDown={() => startLongPress(`grp:${post.id}`)} onPointerUp={cancelLongPress} onPointerLeave={cancelLongPress} onPointerMove={cancelLongPress} onContextMenu={e => e.preventDefault()}>{post.quoted_body && <div className="quote-block"><small><Name profile={profileMap.get(post.quoted_author_id)}/></small><p>{snip(post.quoted_body, 140)}</p></div>}<p>{renderMessageBody(post.body)}</p>{postImagePaths(post).length > 0 && <div className="group-bubble-images">{postImagePaths(post).map(img => <img key={img} src={publicUrl(POST_IMAGE_BUCKET, img)} alt={t('postImageAlt')}/>)}</div>}
                     <small>{when(post.created_at)}{post.edited_at && ` · ${t('edited')}`}</small></div>
                   <span className={`msg-tools ${menuPost === `grp:${post.id}` ? 'open' : ''}`}>
-                    {renderReactButton('grp', post.id)}
                     <button type="button" className="icon-button" aria-label={t('reply')} title={t('reply')} disabled={busy !== ''} onClick={() => setBoardReply(post)}><Reply size={15}/></button>
                     <span className="msg-menu-wrap">
                       <button type="button" className="icon-button" aria-label={t('messageOptions')} title={t('messageOptions')} aria-haspopup="menu" aria-expanded={menuPost === `grp:${post.id}`} disabled={busy !== ''} onClick={e => { e.stopPropagation(); setMenuPost(menuPost === `grp:${post.id}` ? '' : `grp:${post.id}`); }}><MoreHorizontal size={15}/></button>
@@ -2374,8 +2169,7 @@ export default function App() {
                         : <button role="menuitem" onClick={() => { setMenuPost(''); setReportTarget({ type: 'post', id: post.id }); }}><Flag size={16}/> {t('reportPost')}</button>}
                       </div>}
                     </span>
-                  </span></div>}
-                  {editingPost?.id !== post.id && renderReactionChips('grp', post.id)}
+                  </span></div>
                 </div>; })}
             </div>
             {boardReply && <div className="quote-banner"><Reply size={14}/><span className="quote-banner-text"><strong><Name profile={profileMap.get(boardReply.author_id)}/></strong> {snip(boardReply.body || '', 80)}</span><button type="button" className="icon-button" disabled={busy !== ''} aria-label={t('cancel')} title={t('cancel')} onClick={() => setBoardReply(null)}><X size={14}/></button></div>}
@@ -2405,10 +2199,10 @@ export default function App() {
         {chatKeyLoading && <div className="empty panel">{t('loadingPrivateChat')}</div>}
         {!chatKeyLoading && !chatIdentity && <div className="empty panel">{t('chatUnavailable')}</div>}
         {!chatKeyLoading && chatIdentity?.status === 'new' && <div className="panel chat-setup"><Shield size={28}/><h2>{t('enablePrivateChat')}</h2><p>{t('enablePrivateChatNote')}</p><button className="primary" disabled={busy !== ''} onClick={enableChat}>{t('createChatKey')}</button></div>}
-        {!chatKeyLoading && chatIdentity?.status === 'restore' && <div className="panel chat-setup"><Shield size={28}/><h2>{t('restorePrivateChat')}</h2><p>{t('restorePrivateChatNote')}</p>{pwBackup === 'current' && <><form onSubmit={restoreChatWithPassword} className="stack-form"><label>{t('password')}<input required type="password" autoComplete="current-password" value={restorePassword} onChange={e => setRestorePassword(e.target.value)}/></label>{pwRestoreError && <p className="error-text" role="alert">{pwRestoreError}</p>}<button className="primary" disabled={busy !== ''}>{busy === 'chat-restore-password' ? t('pleaseWait') : t('restoreWithPassword')}</button></form><p className="muted">{t('restorePasswordHint')} {t('restorePreviousPasswordHint')}</p></>}{(pwBackup === 'none' || pwBackup === 'stale') && <p className="muted">{t('noPasswordBackup')}</p>}<form onSubmit={restoreChat} className="stack-form"><label>{t('recoveryCode')}<input required value={recoveryInput} onChange={e => setRecoveryInput(e.target.value)} autoComplete="off"/></label><button className="primary" disabled={busy !== ''}>{busy === 'chat-restore' ? t('pleaseWait') : t('restoreChat')}</button></form><div className="reset-chat"><p className="muted">{t('lostRecoveryNote')}</p><button className="secondary" disabled={busy !== ''} onClick={resetChat}>{t('resetChatKey')}</button></div></div>}
+        {!chatKeyLoading && chatIdentity?.status === 'restore' && <div className="panel chat-setup"><Shield size={28}/><h2>{t('restorePrivateChat')}</h2><p>{t('restorePrivateChatNote')}</p>{pwBackup === 'current' && <><form onSubmit={restoreChatWithPassword} className="stack-form"><label>{t('password')}<input required type="password" autoComplete="current-password" value={restorePassword} onChange={e => setRestorePassword(e.target.value)}/></label>{pwRestoreError && <p className="error-text" role="alert">{pwRestoreError}</p>}<button className="primary" disabled={busy !== ''}>{busy === 'chat-restore-password' ? t('pleaseWait') : t('restoreWithPassword')}</button></form><p className="muted">{t('restorePasswordHint')}</p></>}{(pwBackup === 'none' || pwBackup === 'stale') && <p className="muted">{t('noPasswordBackup')}</p>}<form onSubmit={restoreChat} className="stack-form"><label>{t('recoveryCode')}<input required value={recoveryInput} onChange={e => setRecoveryInput(e.target.value)} autoComplete="off"/></label><button className="primary" disabled={busy !== ''}>{busy === 'chat-restore' ? t('pleaseWait') : t('restoreChat')}</button></form><div className="reset-chat"><p className="muted">{t('lostRecoveryNote')}</p><button className="secondary" disabled={busy !== ''} onClick={resetChat}>{t('resetChatKey')}</button></div></div>}
         {!chatKeyLoading && chatIdentity?.status === 'ready' && <>
           <div className="chat-security-note"><Shield size={17}/><span>{t('chatSecurityNote')}</span></div>
-          <div className="messages-layout"><div className="contact-list panel"><h2>{t('newConversation')}</h2><p className="muted">{t('chooseMember')}</p>{contacts.map(p => <button key={p.id} className={`contact ${recipient === p.id ? 'selected' : ''}`} onClick={() => { messageRequest.current += 1; setMessages([]); selectRecipient(p.id); }}><Avatar profile={p}/><span><strong><Name profile={p}/></strong><small translate="no">@{p.handle}</small></span>{unreadBySender[p.id] > 0 && <span className="badge" aria-label={t('unreadCount', { n: unreadBySender[p.id] })}>{badgeText(unreadBySender[p.id])}</span>}</button>)}{others.length === 0 && <p className="muted">{t('noMembers')}</p>}</div><section className="conversation panel notranslate" translate="no" aria-label={t('conversation')}>{recipient ? <><div className="conversation-header"><PersonLink {...linkProps(recipient)} className="post-person"><Avatar profile={profileMap.get(recipient)}/><strong><Name profile={profileMap.get(recipient)}/></strong></PersonLink><button className="secondary block-button" disabled={busy !== ''} onClick={toggleBlock}>{blockedIds.includes(recipient) ? t('unblock') : t('block')}</button><button className="icon-button" aria-label={t('refreshMessages')} onClick={loadMessages}><RefreshCw size={17}/></button></div><div className="key-fingerprints"><small>{t('yourChatKey')}: <code>{chatIdentity.fingerprint}</code></small><small>{t('contactChatKey')}: {recipientFingerprint ? <code>{recipientFingerprint}</code> : t('contactKeyMissing')}</small>{recipientFingerprint && recipientKeyChanged && <div className="verify-key key-changed" role="status"><p>{t('contactKeyChanged')}</p><button className="secondary" onClick={acceptRecipientKey}>{t('dismissKeyChange')}</button></div>}{recipientFingerprint && verifiedRecipientFingerprint !== recipientFingerprint && <details className="verify-key"><summary>{t('optionalVerify')}</summary><p>{t('compareContactKey')}</p><button className="secondary" onClick={verifyRecipientKey}>{t('verifiedContactKey')}</button></details>}{recipientFingerprint && verifiedRecipientFingerprint === recipientFingerprint && <small className="verified-key">{t('contactKeyVerified')}</small>}</div><div className="message-list" aria-live="polite">{messages.length === 0 && <div className="empty-message">{t('noMessages')}</div>}{messages.map((m, i) => { const mine = m.sender_id === userId; const quotedTarget = m.replyTo ? messages.find(q => q.id === m.replyTo.id) : null; return <div key={m.id} className={`message-row ${mine ? 'mine' : ''}`}><div className="message-line"><div className={`message ${mine ? 'mine' : ''} ${m.failed ? 'message-failed' : ''}`} onPointerDown={() => startLongPress(`dm:${m.id}`)} onPointerUp={cancelLongPress} onPointerLeave={cancelLongPress} onPointerMove={cancelLongPress} onContextMenu={e => e.preventDefault()}>{m.forwarded && <small className="forwarded-label"><Forward size={12}/> {t('forwarded')}</small>}{m.replyTo && <div className="quote-block"><small><Name profile={profileMap.get(m.replyTo.senderId)}/></small><p>{quotedTarget && !quotedTarget.failed ? snip(quotedTarget.text, 140) : (m.replyTo.snippet || t('quotedMessageUnavailable'))}</p></div>}<p>{m.failed ? m.text : renderMessageBody(m.text)}</p>{m.legacy && <small>{t('legacyMessage')}</small>}<small>{when(m.created_at)}{m.edited_at && ` · ${t('edited')}`}</small></div>{!m.failed && <span className={`msg-tools ${menuPost === `dm:${m.id}` ? 'open' : ''}`}>{renderReactButton('dm', m.id)}<button type="button" className="icon-button" disabled={busy !== ''} aria-label={t('reply')} title={t('reply')} onClick={() => startReplyMessage(m)}><Reply size={15}/></button><span className="msg-menu-wrap"><button type="button" className="icon-button" disabled={busy !== ''} aria-label={t('messageOptions')} title={t('messageOptions')} aria-haspopup="menu" aria-expanded={menuPost === `dm:${m.id}`} onClick={e => { e.stopPropagation(); setMenuPost(menuPost === `dm:${m.id}` ? '' : `dm:${m.id}`); }}><MoreHorizontal size={15}/></button>{menuPost === `dm:${m.id}` && <div className="menu panel msg-menu" role="menu"><button role="menuitem" onClick={() => { setMenuPost(''); setForwardState({ text: m.text, membersOnly: false }); setForwardQuery(''); }}><Forward size={16}/> {t('forward')}</button>{mine && m.encryption_version === 1 && <button role="menuitem" onClick={() => { setMenuPost(''); startEditMessage(m); }}><Pencil size={16}/> {t('editMessage')}</button>}{mine && <button role="menuitem" className="danger-text" onClick={() => { setMenuPost(''); askConfirm(t('confirmDeleteMessage'), t('deleteMessage'), () => removeMessage(m)); }}><Trash2 size={16}/> {t('deleteMessage')}</button>}</div>}</span></span>}</div>{!m.failed && renderReactionChips('dm', m.id)}{i === lastMineIndex && 'read_at' in m && <span className={`message-status ${m.read_at ? 'seen' : ''}`}>{m.read_at ? <><CheckCheck size={14}/> {t('seen')} · {new Date(m.read_at).toLocaleTimeString(localeFor(lang), { hour: 'numeric', minute: '2-digit' })}</> : <><Check size={14}/> {t('sent')}</>}</span>}</div>; })}</div>{(replyToMessage || editingMessage) && <div className="quote-banner">{editingMessage ? <Pencil size={14}/> : <Reply size={14}/>}<span className="quote-banner-text">{editingMessage ? <>{t('editMessage')}: {snip(editingMessage.text, 80)}</> : <><strong><Name profile={profileMap.get(replyToMessage.sender_id)}/></strong> {snip(replyToMessage.text, 80)}</>}</span><button type="button" className="icon-button" disabled={busy !== ''} aria-label={t('cancel')} title={t('cancel')} onClick={() => { setReplyToMessage(null); if (editingMessage) { setEditingMessage(null); setMessageText(''); } }}><X size={14}/></button></div>}<form className="message-form" onSubmit={sendMessage}><input aria-label={t('writeMessage')} placeholder={!recipientKey ? t('contactKeyMissing') : t('writeMessage')} maxLength={MAX_MESSAGE} value={messageText} onChange={e => setMessageText(e.target.value)} disabled={!recipientKey || blockedIds.includes(recipient)}/><button className="primary" disabled={busy !== '' || !messageText.trim() || !recipientKey || blockedIds.includes(recipient)} aria-label={t('sendMessage')}><Send size={17}/></button></form></> : <div className="empty-message"><Mail size={28}/><p>{t('selectSomeone')}</p></div>}</section></div>
+          <div className="messages-layout"><div className="contact-list panel"><h2>{t('newConversation')}</h2><p className="muted">{t('chooseMember')}</p>{contacts.map(p => <button key={p.id} className={`contact ${recipient === p.id ? 'selected' : ''}`} onClick={() => { messageRequest.current += 1; setMessages([]); setRecipient(p.id); }}><Avatar profile={p}/><span><strong><Name profile={p}/></strong><small translate="no">@{p.handle}</small></span>{unreadBySender[p.id] > 0 && <span className="badge" aria-label={t('unreadCount', { n: unreadBySender[p.id] })}>{badgeText(unreadBySender[p.id])}</span>}</button>)}{others.length === 0 && <p className="muted">{t('noMembers')}</p>}</div><section className="conversation panel notranslate" translate="no" aria-label={t('conversation')}>{recipient ? <><div className="conversation-header"><PersonLink {...linkProps(recipient)} className="post-person"><Avatar profile={profileMap.get(recipient)}/><strong><Name profile={profileMap.get(recipient)}/></strong></PersonLink><button className="secondary block-button" disabled={busy !== ''} onClick={() => toggleBlock()}>{blockedIds.includes(recipient) ? t('unblock') : t('block')}</button><button className="icon-button" aria-label={t('refreshMessages')} onClick={loadMessages}><RefreshCw size={17}/></button></div><div className="key-fingerprints"><small>{t('yourChatKey')}: <code>{chatIdentity.fingerprint}</code></small><small>{t('contactChatKey')}: {recipientFingerprint ? <code>{recipientFingerprint}</code> : t('contactKeyMissing')}</small>{recipientFingerprint && recipientKeyChanged && <div className="verify-key key-changed" role="status"><p>{t('contactKeyChanged')}</p><button className="secondary" onClick={acceptRecipientKey}>{t('dismissKeyChange')}</button></div>}{recipientFingerprint && verifiedRecipientFingerprint !== recipientFingerprint && <details className="verify-key"><summary>{t('optionalVerify')}</summary><p>{t('compareContactKey')}</p><button className="secondary" onClick={verifyRecipientKey}>{t('verifiedContactKey')}</button></details>}{recipientFingerprint && verifiedRecipientFingerprint === recipientFingerprint && <small className="verified-key">{t('contactKeyVerified')}</small>}</div><div className="message-list" aria-live="polite">{messages.length === 0 && <div className="empty-message">{t('noMessages')}</div>}{messages.map((m, i) => { const mine = m.sender_id === userId; const quotedTarget = m.replyTo ? messages.find(q => q.id === m.replyTo.id) : null; return <div key={m.id} className={`message-row ${mine ? 'mine' : ''}`}><div className="message-line"><div className={`message ${mine ? 'mine' : ''} ${m.failed ? 'message-failed' : ''}`} onPointerDown={() => startLongPress(`dm:${m.id}`)} onPointerUp={cancelLongPress} onPointerLeave={cancelLongPress} onPointerMove={cancelLongPress} onContextMenu={e => e.preventDefault()}>{m.forwarded && <small className="forwarded-label"><Forward size={12}/> {t('forwarded')}</small>}{m.replyTo && <div className="quote-block"><small><Name profile={profileMap.get(m.replyTo.senderId)}/></small><p>{quotedTarget && !quotedTarget.failed ? snip(quotedTarget.text, 140) : (m.replyTo.snippet || t('quotedMessageUnavailable'))}</p></div>}<p>{m.failed ? m.text : renderMessageBody(m.text)}</p>{m.legacy && <small>{t('legacyMessage')}</small>}<small>{when(m.created_at)}{m.edited_at && ` · ${t('edited')}`}</small></div>{!m.failed && <span className={`msg-tools ${menuPost === `dm:${m.id}` || reactionPickerFor === m.id ? 'open' : ''}`}><span className="msg-menu-wrap"><button type="button" className="icon-button" disabled={busy !== ''} aria-label={t('addReaction')} title={t('addReaction')} aria-haspopup="menu" aria-expanded={reactionPickerFor === m.id} onClick={e => { e.stopPropagation(); setReactionPickerFor(reactionPickerFor === m.id ? '' : m.id); }}><SmilePlus size={15}/></button>{reactionPickerFor === m.id && <div className="menu panel reaction-picker" role="menu" aria-label={t('addReaction')}>{MESSAGE_REACTION_EMOJIS.map(emoji => <button key={emoji} type="button" role="menuitem" className={(messageReactions.get(m.id) || []).some(r => r.user_id === userId && r.emoji === emoji) ? 'selected' : ''} aria-label={`${t('addReaction')} ${emoji}`} onClick={() => toggleMessageReaction(m, emoji)}>{emoji}</button>)}</div>}</span><button type="button" className="icon-button" disabled={busy !== ''} aria-label={t('reply')} title={t('reply')} onClick={() => startReplyMessage(m)}><Reply size={15}/></button><span className="msg-menu-wrap"><button type="button" className="icon-button" disabled={busy !== ''} aria-label={t('messageOptions')} title={t('messageOptions')} aria-haspopup="menu" aria-expanded={menuPost === `dm:${m.id}`} onClick={e => { e.stopPropagation(); setMenuPost(menuPost === `dm:${m.id}` ? '' : `dm:${m.id}`); }}><MoreHorizontal size={15}/></button>{menuPost === `dm:${m.id}` && <div className="menu panel msg-menu" role="menu"><button role="menuitem" onClick={() => { setMenuPost(''); setForwardState({ text: m.text, membersOnly: false }); setForwardQuery(''); }}><Forward size={16}/> {t('forward')}</button>{mine && m.encryption_version === 1 && <button role="menuitem" onClick={() => { setMenuPost(''); startEditMessage(m); }}><Pencil size={16}/> {t('editMessage')}</button>}{mine && <button role="menuitem" className="danger-text" onClick={() => { setMenuPost(''); askConfirm(t('confirmDeleteMessage'), t('deleteMessage'), () => removeMessage(m)); }}><Trash2 size={16}/> {t('deleteMessage')}</button>}</div>}</span></span>}</div>{(messageReactions.get(m.id) || []).length > 0 && <span className="message-reactions">{(messageReactions.get(m.id) || []).map(r => <button key={r.user_id} type="button" className={`reaction-chip ${r.user_id === userId ? 'mine' : ''}`} disabled={busy !== ''} aria-label={`${t('addReaction')} ${r.emoji}`} title={display(profileMap.get(r.user_id))} onClick={() => toggleMessageReaction(m, r.emoji)}>{r.emoji}</button>)}</span>}{i === lastMineIndex && 'read_at' in m && <span className={`message-status ${m.read_at ? 'seen' : ''}`}>{m.read_at ? <><CheckCheck size={14}/> {t('seen')} · {new Date(m.read_at).toLocaleTimeString(localeFor(lang), { hour: 'numeric', minute: '2-digit' })}</> : <><Check size={14}/> {t('sent')}</>}</span>}</div>; })}</div>{(replyToMessage || editingMessage) && <div className="quote-banner">{editingMessage ? <Pencil size={14}/> : <Reply size={14}/>}<span className="quote-banner-text">{editingMessage ? <>{t('editMessage')}: {snip(editingMessage.text, 80)}</> : <><strong><Name profile={profileMap.get(replyToMessage.sender_id)}/></strong> {snip(replyToMessage.text, 80)}</>}</span><button type="button" className="icon-button" disabled={busy !== ''} aria-label={t('cancel')} title={t('cancel')} onClick={() => { setReplyToMessage(null); if (editingMessage) { setEditingMessage(null); setMessageText(''); } }}><X size={14}/></button></div>}<form className="message-form" onSubmit={sendMessage}><input aria-label={t('writeMessage')} placeholder={!recipientKey ? t('contactKeyMissing') : t('writeMessage')} maxLength={MAX_MESSAGE} value={messageText} onChange={e => setMessageText(e.target.value)} disabled={!recipientKey || blockedIds.includes(recipient)}/><button className="primary" disabled={busy !== '' || !messageText.trim() || !recipientKey || blockedIds.includes(recipient)} aria-label={t('sendMessage')}><Send size={17}/></button></form></> : <div className="empty-message"><Mail size={28}/><p>{t('selectSomeone')}</p></div>}</section></div>
         </>}
       </>}
       {tab === 'profile' && renderProfile()}
@@ -2439,25 +2233,6 @@ export default function App() {
         </div>
         <div className="form-actions-inline"><button className="secondary" onClick={() => { setForwardState(null); setForwardQuery(''); }}>{t('cancel')}</button></div>
       </div>
-    </div>}
-    {likersTarget && <div className="modal-backdrop" onClick={() => setLikersTarget(null)}>
-      <div className="modal panel share-modal" role="dialog" aria-modal="true" aria-label={t('likedBy')} onClick={e => e.stopPropagation()}>
-        <h2>{t('likedBy')}</h2>
-        <div className="share-list">
-          {likersTarget.loading && <p className="muted">{t('loading')}</p>}
-          {!likersTarget.loading && likersTarget.people.length === 0 && <p className="muted">{t('noLikesYet')}</p>}
-          {likersTarget.people.map(p => <button key={p.id} type="button" className="contact" onClick={() => { setLikersTarget(null); openProfile(p.id); }}><Avatar profile={p}/><span><strong><Name profile={p}/></strong><small translate="no">@{p.handle}</small></span><Heart size={15} className="share-send" fill="currentColor"/></button>)}
-        </div>
-        <div className="form-actions-inline"><button className="secondary" onClick={() => setLikersTarget(null)}>{t('cancel')}</button></div>
-      </div>
-    </div>}
-    {shareToFeedTarget && <div className="modal-backdrop" onClick={() => setShareToFeedTarget(null)}>
-      <form className="modal panel share-modal" role="dialog" aria-modal="true" aria-label={t('shareToProfile')} onClick={e => e.stopPropagation()} onSubmit={shareToProfile}>
-        <h2>{t('shareToProfile')}</h2>
-        <div className="quote-block"><small><Name profile={profileMap.get(shareToFeedTarget.author_id)}/></small><p>{snip(shareToFeedTarget.body || '', 140) || t('quotedMessageUnavailable')}</p></div>
-        <textarea className="share-caption" autoFocus maxLength={MAX_POST} rows={3} value={shareCaption} onChange={e => setShareCaption(e.target.value)} placeholder={t('shareCaptionPlaceholder')} aria-label={t('shareCaptionPlaceholder')}/>
-        <div className="form-actions-inline"><button type="button" className="secondary" onClick={() => setShareToFeedTarget(null)}>{t('cancel')}</button><button className="primary" disabled={busy !== ''}>{busy === 'share' ? t('saving') : t('share')}</button></div>
-      </form>
     </div>}
     {reportTarget && <ReportDialog t={t} busy={busy !== ''} onCancel={() => setReportTarget(null)} onSubmit={submitReport}/>}
     {savePicker && <div className="modal-backdrop save-picker-backdrop" onClick={() => setSavePicker(null)} onKeyDown={e => { if (e.key === 'Escape') setSavePicker(null); }}>
