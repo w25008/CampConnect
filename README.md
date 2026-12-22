@@ -6,7 +6,7 @@ Live site: [pulse-sns-nine.vercel.app](https://pulse-sns-nine.vercel.app/). Verc
 
 ## Features
 
-- Sign up with a confirmed `@osfl.ac.jp` email, sign in, and sign out.
+- Sign up with a confirmed `@osfl.ac.jp` or `@std.it-college.ac.jp` email, sign in, and sign out.
 - Reset a forgotten password by email ("Forgot your password?" on the sign-in screen), or change it from your profile after entering the current one. The reset link returns to the page it came from, so that URL must be in Supabase under Authentication > URL Configuration > Redirect URLs.
 - Post to the whole school, to selected students, or to a group. Like and comment on posts you can see. Edit and delete your own comments, and add still photos or stickers to them.
 - Create groups and manage members. New members can't see earlier posts, and removed members lose access. Group owners can rename the group and set its photo.
@@ -59,6 +59,7 @@ Notes on recent migrations (each one runs after the one before it):
 - `0024_edit_post_requires_visibility.sql` (after `0023_message_actions.sql`): you can only edit a post you can still see. This stops someone who left a group from widening an old group post to read its comments. No frontend change.
 - `0025_post_edit_efficiency_and_limits.sql`: saving without changes no longer marks a post as edited, recipients are only rewritten when they change, selected-audience posts allow up to 200 recipients, and each student can save up to 30 edits a minute. No frontend change.
 - `0027_edit_privacy_and_blocks.sql`: moving a group reply to another audience removes the message it quotes, and quotes that already left their group are removed. A post can't move into a group its author joined after writing it. Blocked students can't edit old messages or comments to each other, and each student can edit up to 30 messages a minute. To test it, run `supabase/tests/edit_privacy_and_blocks_test.sql`, which rolls itself back.
+- `0030_allow_it_college_email.sql` (after `0029_comment_likes_and_share_to_profile.sql`): also accepts `@std.it-college.ac.jp` emails. Run it before deploying the frontend. To add another school later, change the list in `is_school_email()` and in `src/schoolEmail.js` together.
 
 After `0015`, test with two confirmed school accounts:
 

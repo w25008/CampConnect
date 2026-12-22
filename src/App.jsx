@@ -14,6 +14,7 @@ import { translate, initialLang, saveLang, LANGUAGES, localeFor } from './i18n.j
 import { translateText } from './lib/translate.js';
 import { initialTheme, saveTheme } from './theme.js';
 import { handleFromEmail } from './username.js';
+import { SCHOOL_DOMAINS, isSchoolEmail } from './schoolEmail.js';
 import { unlockAudio, playSound } from './sounds.js';
 import { pushState, enablePush, disablePush, refreshPush, needsHomeScreen } from './lib/push.js';
 import { mergeCommentLikeState, toggleCommentLikeState } from './lib/commentLikes.js';
@@ -29,9 +30,7 @@ const COMMENT_STICKERS = [
   { id: 'flower', emoji: '🌸' }, { id: 'sparkles', emoji: '✨' }, { id: 'cat', emoji: '🐱' },
   { id: 'rainbow', emoji: '🌈' },
 ];
-// Only school accounts may join. The database enforces this too (supabase/migrations/0002_restrict_email_domain.sql).
-const SCHOOL_DOMAIN = 'osfl.ac.jp';
-const isSchoolEmail = value => value.trim().toLowerCase().endsWith(`@${SCHOOL_DOMAIN}`);
+const EMAIL_EXAMPLE = SCHOOL_DOMAINS.map(domain => `w25009@${domain}`).join(' / ');
 const stamp = (value, lang) => new Date(value).toLocaleString(localeFor(lang), { dateStyle: 'medium', timeStyle: 'short' });
 const snip = (text, max = 70) => (text.length > max ? `${text.slice(0, max).trimEnd()}...` : text);
 const display = profile => profile?.display_name || profile?.handle || 'Member';
@@ -181,7 +180,7 @@ function Auth({ notify, t, lang, onChangeLang, theme, onToggleTheme, onSignInPas
   const h = handleFromEmail(email);
   async function sendReset(e) {
     e.preventDefault(); setError('');
-    if (!isSchoolEmail(email)) { setError(t('errSchoolEmail', { example: `w25009@${SCHOOL_DOMAIN}` })); return; }
+    if (!isSchoolEmail(email)) { setError(t('errSchoolEmail', { example: EMAIL_EXAMPLE })); return; }
     setBusy(true);
     // The link in the email returns here; App then shows the new-password screen.
     const { error: err } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}${window.location.pathname}` });
@@ -192,7 +191,7 @@ function Auth({ notify, t, lang, onChangeLang, theme, onToggleTheme, onSignInPas
   }
   async function submit(e) {
     e.preventDefault(); setError('');
-    if (!isSchoolEmail(email)) { setError(t('errSchoolEmail', { example: `w25009@${SCHOOL_DOMAIN}` })); return; }
+    if (!isSchoolEmail(email)) { setError(t('errSchoolEmail', { example: EMAIL_EXAMPLE })); return; }
     if (signup && !name.trim()) { setError(t('errSignupFields')); return; }
     setBusy(true);
     try {
@@ -222,7 +221,7 @@ function Auth({ notify, t, lang, onChangeLang, theme, onToggleTheme, onSignInPas
     <h1 lang={lang}>{t('forgotTitle')}</h1>
     <p className="muted">{t('forgotSubtitle')}</p>
     <form className="stack-form" onSubmit={sendReset}>
-      <label>{t('schoolEmail')}<input required type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder={`w25000@${SCHOOL_DOMAIN}`} /></label>
+      <label>{t('schoolEmail')}<input required type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder={`w25000@${SCHOOL_DOMAINS[0]}`} /></label>
       {error && <p className="error-text" role="alert">{error}</p>}
       <button className="primary" disabled={busy}>{busy ? t('pleaseWait') : t('sendResetLink')}</button>
     </form>
@@ -234,7 +233,7 @@ function Auth({ notify, t, lang, onChangeLang, theme, onToggleTheme, onSignInPas
     {signup && <p className="muted">{t('signupSubtitle')}</p>}
     <form className="stack-form" onSubmit={submit}>
       {signup && <label>{t('displayName')}<input required maxLength={60} autoComplete="name" value={name} onChange={e => setName(e.target.value)} /></label>}
-      <label>{t('schoolEmail')}<input required type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder={`w25000@${SCHOOL_DOMAIN}`} /></label>
+      <label>{t('schoolEmail')}<input required type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder={`w25000@${SCHOOL_DOMAINS[0]}`} /></label>
       {signup && <p className="username-preview">{isSchoolEmail(email) ? t('usernamePreview', { handle: h }) : t('usernameHint')}</p>}
       <label>{t('password')}<input required type="password" minLength={6} autoComplete={signup ? 'new-password' : 'current-password'} value={password} onChange={e => setPassword(e.target.value)} /></label>
       {error && <p className="error-text" role="alert">{error}</p>}
