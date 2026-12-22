@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Heart, MessageCircle, Send, Trash2, UserPlus, UserCheck, Home, Users, Mail, LogOut, RefreshCw, Search, Sparkles, Bell, Sun, Moon, User, Pencil, GraduationCap, BookOpen, Cake, MapPin, Calendar, Camera, ImagePlus, X, MoreHorizontal, Info, Plus, Flag, ChevronLeft, ChevronRight, Share2, Link, ArrowLeft, Check, CheckCheck, Shield, UsersRound, Bookmark, FolderInput, Folder, KeyRound, Reply, Forward, Smile, Ban } from 'lucide-react';
-import { supabase, openedFromRecoveryLink } from './lib/supabase.js';
+import { supabase, openedFromRecoveryLink, openedFromExpiredLink } from './lib/supabase.js';
 import { loadChatIdentity, registerChatIdentity, recoverChatIdentity, resetChatIdentity, loadEncryptedConversation, sendEncryptedMessage, editEncryptedMessage, deleteEncryptedMessage, getRecipientChatKey, recoverChatIdentityWithPassword, passwordBackupStatus, refreshPasswordBackupAfterRestore, createPasswordBackupFromCode, rewrapPasswordBackup, revealRecoveryCode, ensureChatIdentity, PasswordBackupError, MessageActionsSetupError } from './lib/chatApi.js';
 import { clearLocalChatIdentity, hasUnsavedRecoveryCode } from './lib/e2ee.js';
 import { buildAudienceEditPayload } from './lib/postAudience.js';
@@ -179,7 +179,7 @@ function Auth({ notify, t, lang, onChangeLang, theme, onToggleTheme, onSignInPas
   // The username is the school email ID; the database sets it, this is just the preview.
   const h = handleFromEmail(email);
   async function sendReset(e) {
-    e.preventDefault(); setError('');
+    e.preventDefault(); setError(''); notify('');
     if (!isSchoolEmail(email)) { setError(t('errSchoolEmail', { example: EMAIL_EXAMPLE })); return; }
     setBusy(true);
     // The link in the email returns here; App then shows the new-password screen.
@@ -190,7 +190,7 @@ function Auth({ notify, t, lang, onChangeLang, theme, onToggleTheme, onSignInPas
     notify(t('resetEmailSent')); setForgot(false);
   }
   async function submit(e) {
-    e.preventDefault(); setError('');
+    e.preventDefault(); setError(''); notify('');
     if (!isSchoolEmail(email)) { setError(t('errSchoolEmail', { example: EMAIL_EXAMPLE })); return; }
     if (signup && !name.trim()) { setError(t('errSignupFields')); return; }
     setBusy(true);
@@ -204,7 +204,7 @@ function Auth({ notify, t, lang, onChangeLang, theme, onToggleTheme, onSignInPas
       if (signup && result.data.user?.identities?.length === 0) {
         setError(t('errEmailExists')); setSignup(false); return;
       }
-      if (signup && !result.data.session) notify(t('signupDone'));
+      if (signup && !result.data.session) { notify(t('signupDone')); setSignup(false); }
       // Hand the just-entered password to App's transient in-memory ref so
       // the chat key can be restored / backed up with it this session. It is
       // never stored, logged, or sent anywhere except Supabase Auth above.
@@ -471,6 +471,11 @@ export default function App() {
   const [freshNotifs, setFreshNotifs] = useState([]);
   const [lang, setLang] = useState(initialLang);
   const t = (key, vars) => translate(lang, key, vars);
+  useEffect(() => {
+    if (!openedFromExpiredLink) return;
+    setNotice(t('emailLinkExpired'));
+    window.history.replaceState(null, '', window.location.pathname);
+  }, []);
   const when = value => stamp(value, lang);
   const langRef = useRef(lang);
   langRef.current = lang;

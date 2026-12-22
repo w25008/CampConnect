@@ -261,7 +261,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=file]):focus,textarea:foc
 
 /* Chat bubbles and notices read as part of the same palette */
 .message.mine{background:var(--teal-deep);color:#f6efe0}
-.toast{border-radius:var(--r-md);box-shadow:var(--shadow-md);color:#f6efe0}
+.toast{z-index:2;border-radius:var(--r-md);box-shadow:var(--shadow-md);color:#f6efe0}
 .lightbox,.modal-backdrop{backdrop-filter:none}
 button,input,textarea,select{font:inherit}
 /* iPhone Safari zooms the page when a focused field is smaller than 16px. */

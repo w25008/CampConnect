@@ -11,6 +11,10 @@ const publishableKey = clean(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY, 'VIT
 export const openedFromRecoveryLink = typeof window !== 'undefined'
   && /(^|[#&?])type=recovery(&|$)/.test(`${window.location.hash}&${window.location.search}`);
 
+// An expired or already used email link comes back with an error in the URL instead.
+export const openedFromExpiredLink = typeof window !== 'undefined'
+  && /(^|[#&?])error_code=otp_expired(&|$)/.test(`${window.location.hash}&${window.location.search}`);
+
 export const supabase = url && publishableKey
   ? createClient(url, publishableKey)
   : null;
