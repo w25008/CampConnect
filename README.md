@@ -62,6 +62,7 @@ Notes on recent migrations (each one runs after the one before it):
 - `0025_post_edit_efficiency_and_limits.sql`: saving without changes no longer marks a post as edited, recipients are only rewritten when they change, selected-audience posts allow up to 200 recipients, and each student can save up to 30 edits a minute. No frontend change.
 - `0027_edit_privacy_and_blocks.sql`: moving a group reply to another audience removes the message it quotes, and quotes that already left their group are removed. A post can't move into a group its author joined after writing it. Blocked students can't edit old messages or comments to each other, and each student can edit up to 30 messages a minute. To test it, run `supabase/tests/edit_privacy_and_blocks_test.sql`, which rolls itself back.
 - `0030_allow_it_college_email.sql` (after `0029_comment_likes_and_share_to_profile.sql`): also accepts `@std.it-college.ac.jp` emails. Run it before deploying the frontend. To add another school later, change the list in `is_school_email()` and in `src/schoolEmail.js` together.
+- `0031_shared_posts_reaction_blocks_usernames.sql` (after both `0030` files): deleting or restricting a post also removes the copies shared to profiles, blocked students cannot react to each other's messages, and IT College usernames end in `_it`. Existing IT College usernames are updated. To test it, run `supabase/tests/shared_posts_reaction_blocks_usernames_test.sql`.
 
 After `0015`, test with two confirmed school accounts:
 
@@ -108,7 +109,7 @@ Run `npm run build` before deploying. Never put a Supabase secret or service-rol
 
 ## Deploy
 
-1. Apply all migrations through `0027` before deploying the new frontend, since the code depends on them.
+1. Apply all migrations through `0031` before deploying the new frontend, since the code depends on them.
 2. Push to `main`. Vercel builds and deploys automatically. Check that the deploy finished before inviting students.
 3. Test with at least three confirmed school accounts:
    - An unconfirmed or outside email can't read community data.
@@ -208,6 +209,7 @@ CampConnectは、学校の学生だけが使えるSNSアプリです。画面は
 - `0025_post_edit_efficiency_and_limits.sql`：何も変えずに保存した投稿は「編集済み」になりません。宛先は、変わったときだけ書き直します。選んだ学生への投稿の宛先は200人まで、編集の保存は1人1分に30回までです。フロントエンドの変更はありません。
 - `0027_edit_privacy_and_blocks.sql`：グループの返信を別の公開範囲に移すと、引用したメッセージが外れます。すでにグループの外に出ている引用も削除します。投稿した人があとから参加したグループには、その投稿を移せません。ブロック中の学生同士は、相手への古いメッセージやコメントを編集できません。メッセージの編集は1人1分に30件までです。テストするには`supabase/tests/edit_privacy_and_blocks_test.sql`を実行します。変更は自動で元に戻ります。
 - `0030_allow_it_college_email.sql`（`0029_comment_likes_and_share_to_profile.sql`のあと）：`@std.it-college.ac.jp`のメールも使えるようにします。フロントエンドをデプロイする前に実行してください。学校を追加するときは、`is_school_email()`と`src/schoolEmail.js`のリストを両方変更します。
+- `0031_shared_posts_reaction_blocks_usernames.sql`（2つの`0030`のあと）：投稿を削除したり公開範囲を狭めたりすると、プロフィールにシェアされたコピーも消えます。ブロック中の学生同士は、メッセージにリアクションできません。IT Collegeのユーザー名は最後に`_it`が付き、登録済みのユーザー名も変わります。テストするには`supabase/tests/shared_posts_reaction_blocks_usernames_test.sql`を実行します。
 
 `0015`を実行したら、認証済みの学校アカウント2つで確認します。
 

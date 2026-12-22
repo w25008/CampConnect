@@ -1,6 +1,7 @@
 -- CampConnect: every username (@handle) is the school email ID.
 -- e.g. w25009@osfl.ac.jp -> @w25009
--- Run once in the Supabase SQL editor (after 0001-0017). Safe to re-run.
+-- Run once in the Supabase SQL editor (after 0001-0017). If you re-run it, run
+-- 0031 again afterwards: that file has the current handle_from_email().
 --
 -- 1. New sign-ups get their username from their email, no matter what the form sends.
 -- 2. Existing members are renamed to their email ID (unless that name is already taken).

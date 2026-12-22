@@ -174,12 +174,15 @@ revoke all on function public.edit_audience_post(uuid,text,text,uuid[],uuid,text
 grant execute on function public.edit_audience_post(uuid,text,text,uuid[],uuid,text[]) to authenticated;
 
 -- Remove quotes that were already carried out of their group. If the quoted post
--- was deleted or moved since, its original group is unknown; those quotes are
--- only removed when the reply itself is no longer a group post.
+-- was deleted since, its original group is unknown; those quotes are only
+-- removed when the reply itself is no longer a group post. Posts shared to a
+-- profile (0029) quote a school-wide post, so they are left alone, and so is a
+-- share without a caption: it has no other content, and a group reply always does.
 update public.posts p
    set quoted_post_id = null, quoted_body = null, quoted_author_id = null
  where (p.quoted_post_id is not null or p.quoted_body is not null or p.quoted_author_id is not null)
-   and (p.audience <> 'group' or exists (
+   and (btrim(p.body) <> '' or p.image_path is not null or cardinality(p.image_paths) > 0)
+   and ((p.audience <> 'group' and p.quoted_post_id is null) or exists (
      select 1 from public.posts q
      where q.id = p.quoted_post_id and q.audience = 'group'
        and q.group_id is distinct from p.group_id

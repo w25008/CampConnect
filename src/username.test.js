@@ -23,6 +23,13 @@ test('keeps the username between 3 and 34 characters', () => {
   assert.equal(handleFromEmail(`${'a'.repeat(50)}@osfl.ac.jp`).length, 34);
 });
 
+test('tells the two schools apart', () => {
+  assert.equal(handleFromEmail('w25009@std.it-college.ac.jp'), 'w25009_it');
+  const long = handleFromEmail(`${'a'.repeat(50)}@std.it-college.ac.jp`);
+  assert.equal(long.length, 34);
+  assert.ok(long.endsWith('_it'));
+});
+
 test('always matches the database username rule', () => {
   for (const email of ['w25009@osfl.ac.jp', '1@osfl.ac.jp', '', 'x.y@osfl.ac.jp', `${'9'.repeat(60)}@osfl.ac.jp`]) {
     assert.match(handleFromEmail(email), /^[a-z][a-z0-9_]{2,33}$/, email);
