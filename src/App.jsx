@@ -19,6 +19,7 @@ import { unlockAudio, playSound } from './sounds.js';
 import { pushState, enablePush, disablePush, refreshPush, needsHomeScreen } from './lib/push.js';
 import { mergeCommentLikeState, toggleCommentLikeState } from './lib/commentLikes.js';
 import { REACTION_EMOJIS, reactionKey, groupReactions, applyReactionToggle, loadReactions, saveReactionToggle, isReactionsSetupError } from './lib/reactions.js';
+import { makeNavSnapshot, navSnapshotKey, parseNavSnapshot } from './lib/navHistory.js';
 
 const MAX_POST = 500;
 const MAX_COMMENT = 300;
@@ -1848,6 +1849,48 @@ export default function App() {
   function openConversation(p) {
     messageRequest.current += 1; setMessages([]); setSelectedProfile(p); selectRecipient(p.id); setTab('messages');
   }
+  // Phone/browser Back button: navigation is React state, so push one
+  // history entry per page change and restore it on popstate. Without this
+  // Back had nowhere to go (it left the app or did nothing).
+  const navSnapshot = makeNavSnapshot({ tab, viewProfileId, focusPostId: focusPost.id, activeGroup, groupView, recipient });
+  const navKey = navSnapshotKey(navSnapshot);
+  const navStateRef = useRef({ key: '', restoring: false });
+  const navRestoreRef = useRef(() => {});
+  navRestoreRef.current = (state) => {
+    const snap = parseNavSnapshot(state);
+    if (!snap) return;
+    if (navSnapshotKey(snap) !== navKey) navStateRef.current.restoring = true;
+    setTab(snap.tab);
+    setViewProfileId(snap.viewProfileId);
+    setActiveGroup(snap.activeGroup);
+    setGroupView(snap.groupView);
+    if (snap.recipient !== recipient) {
+      setSelectedProfile(profiles.find(person => person.id === snap.recipient) || null);
+      selectRecipient(snap.recipient);
+    }
+    if (snap.tab === 'post' && snap.focusPostId && snap.focusPostId !== focusPost.id) {
+      setFocusPost({ id: snap.focusPostId, post: null, loading: true });
+      loadFocusPost(snap.focusPostId);
+    }
+    window.scrollTo({ top: 0 });
+  };
+  useEffect(() => {
+    const onPopState = (event) => navRestoreRef.current(event.state);
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+  useEffect(() => {
+    if (!navStateRef.current.key) {
+      // First page: tag the current entry so Back can return to it.
+      navStateRef.current.key = navKey;
+      window.history.replaceState(navSnapshot, '', window.location.href);
+      return;
+    }
+    if (navKey === navStateRef.current.key) return;
+    navStateRef.current.key = navKey;
+    if (navStateRef.current.restoring) { navStateRef.current.restoring = false; return; }
+    window.history.pushState(navSnapshot, '', window.location.href);
+  }, [navKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const toggleFollow = id => mutate('follow', () => (followingIds.has(id)
     ? supabase.from('follows').delete().eq('follower_id', userId).eq('following_id', id)
     : supabase.from('follows').insert({ follower_id: userId, following_id: id })), () => {
