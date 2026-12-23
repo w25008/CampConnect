@@ -316,6 +316,11 @@ export default function App() {
   const [follows, setFollows] = useState([]);
   const [messages, setMessages] = useState([]);
   const [recipient, setRecipient] = useState('');
+  // Floating message bubble (chat head) shown over every page except Messages.
+  const [bubbleOpen, setBubbleOpen] = useState(false);
+  const [bubbleChat, setBubbleChat] = useState(''); // person id open in the bubble, '' = contact list
+  const [bubblePos, setBubblePos] = useState(null); // { x, y } once dragged; null = bottom-right
+  const bubbleDrag = useRef(null);
   const [query, setQuery] = useState('');
   const [postText, setPostText] = useState('');
   const [postAudience, setPostAudience] = useState('school');
@@ -870,7 +875,7 @@ export default function App() {
       setRecipientKeyChanged(changed);
     } catch { setVerifiedRecipientFingerprint(''); setRecipientKeyChanged(false); }
   }, [userId, recipient, recipientFingerprint, fingerprintOwner]);
-  useEffect(() => { if (tab === 'messages' && chatIdentity?.privateKey) loadMessages(); }, [tab, loadMessages, chatIdentity]);
+  useEffect(() => { if ((tab === 'messages' || bubbleChat) && chatIdentity?.privateKey) loadMessages(); }, [tab, bubbleChat, loadMessages, chatIdentity]);
   useEffect(() => {
     if (tab !== 'profile' || !viewProfileId) return;
     setProfileView(v => (v.id === viewProfileId ? { ...v, loading: true } : { id: viewProfileId, data: null, posts: [], followers: 0, following: 0, loading: true }));
@@ -899,9 +904,9 @@ export default function App() {
   useEffect(() => {
     if (!userId) return undefined;
     // Keep checking for new activity in background tabs too, so sounds still play.
-    const timer = setInterval(() => { loadNotifications(); if (document.visibilityState === 'visible') { if (tab === 'messages') loadMessages(); if (tab === 'groups') loadCommunity(); } }, 15000);
+    const timer = setInterval(() => { loadNotifications(); if (document.visibilityState === 'visible') { if (tab === 'messages' || bubbleChat) loadMessages(); if (tab === 'groups') loadCommunity(); } }, 15000);
     return () => clearInterval(timer);
-  }, [userId, tab, loadMessages, loadNotifications]);
+  }, [userId, tab, bubbleChat, loadMessages, loadNotifications]);
   // Notification sounds: play when something new arrives since the last check —
   // a message, a post, a like or comment on my post, or a new follower.
   const known = useRef(null); // keys of everything that was already there at the last check
@@ -924,7 +929,7 @@ export default function App() {
     known.current = { messages: new Set(messageKeys), activity: new Set(activityKeys) };
     if (!before) return; // the first load after signing in is not "new"
     // No ding for a chat I'm already looking at.
-    const watching = sender => tab === 'messages' && recipient === sender && document.visibilityState === 'visible';
+    const watching = sender => (tab === 'messages' || bubbleChat === sender) && recipient === sender && document.visibilityState === 'visible';
     const newMessage = incoming.some(m => !before.messages.has(`${m.sender_id}:${m.created_at}`) && !watching(m.sender_id));
     const newActivity = activityKeys.some(key => !before.activity.has(key));
     if (newMessage) playSound('message');
@@ -949,10 +954,10 @@ export default function App() {
   }, [tab, unseenFollowers]);
   // Viewing a conversation marks that person's messages as read.
   useEffect(() => {
-    if (tab !== 'messages' || !recipient || !unreadBySender[recipient]) return;
+    if ((tab !== 'messages' && bubbleChat !== recipient) || !recipient || !unreadBySender[recipient]) return;
     const latest = incoming.find(m => m.sender_id === recipient)?.created_at;
     if (latest) setSeen(s => ({ ...s, senders: { ...s.senders, [recipient]: latest } }));
-  }, [tab, recipient, unreadBySender, incoming]);
+  }, [tab, bubbleChat, recipient, unreadBySender, incoming]);
   const notifications = useMemo(() => {
     if (!seen) return [];
     const readAt = Date.parse(seen.notifAt || seen.since);
@@ -2532,6 +2537,38 @@ export default function App() {
       </div>
     </div>}
     {confirmBox && <ConfirmDialog message={confirmBox.message} confirmLabel={confirmBox.confirmLabel} cancelLabel={t('cancel')} onCancel={() => setConfirmBox(null)} onConfirm={() => { const run = confirmBox.onConfirm; setConfirmBox(null); run(); }}/>}
+    {tab !== 'messages' && <>
+      <button type="button" className="chat-bubble" aria-label={t('navMessages')} title={t('navMessages')}
+        style={bubblePos ? { left: bubblePos.x, top: bubblePos.y, right: 'auto', bottom: 'auto' } : undefined}
+        onPointerDown={e => { bubbleDrag.current = { startX: e.clientX, startY: e.clientY, origX: bubblePos?.x ?? window.innerWidth - 76, origY: bubblePos?.y ?? window.innerHeight - 96, moved: false }; e.currentTarget.setPointerCapture(e.pointerId); }}
+        onPointerMove={e => { const d = bubbleDrag.current; if (!d) return; const dx = e.clientX - d.startX; const dy = e.clientY - d.startY; if (Math.abs(dx) + Math.abs(dy) > 6) d.moved = true; if (d.moved) setBubblePos({ x: Math.min(Math.max(4, d.origX + dx), window.innerWidth - 64), y: Math.min(Math.max(4, d.origY + dy), window.innerHeight - 64) }); }}
+        onPointerUp={() => { const d = bubbleDrag.current; bubbleDrag.current = null; if (d && !d.moved) setBubbleOpen(v => !v); }}>
+        {(() => { const unreadPerson = contacts.find(person => unreadBySender[person.id] > 0); return unreadPerson ? <Avatar profile={unreadPerson}/> : <Mail size={24}/>; })()}
+        {unreadMessages > 0 && <span className="badge chat-bubble-badge">{badgeText(unreadMessages)}</span>}
+      </button>
+      {bubbleOpen && <section className="chat-bubble-panel panel" aria-label={t('navMessages')}>
+        <div className="chat-bubble-head">
+          {bubbleChat
+            ? <><button type="button" className="icon-button" aria-label={t('back')} title={t('back')} onClick={() => setBubbleChat('')}><ArrowLeft size={17}/></button><Avatar profile={profileMap.get(bubbleChat)}/><strong><Name profile={profileMap.get(bubbleChat)}/></strong></>
+            : <strong>{t('navMessages')}</strong>}
+          <span className="chat-bubble-head-actions">
+            <button type="button" className="icon-button" aria-label={t('navMessages')} title={t('navMessages')} onClick={() => { setBubbleOpen(false); setTab('messages'); }}><Mail size={16}/></button>
+            <button type="button" className="icon-button" aria-label={t('cancel')} title={t('cancel')} onClick={() => setBubbleOpen(false)}><X size={16}/></button>
+          </span>
+        </div>
+        {!bubbleChat && <div className="chat-bubble-list">
+          {contacts.map(person => <button key={person.id} type="button" className="contact" onClick={() => { messageRequest.current += 1; setMessages([]); setSelectedProfile(person); selectRecipient(person.id); setBubbleChat(person.id); }}><Avatar profile={person}/><span><strong><Name profile={person}/></strong><small translate="no">@{person.handle}</small></span>{unreadBySender[person.id] > 0 && <span className="badge">{badgeText(unreadBySender[person.id])}</span>}</button>)}
+          {contacts.length === 0 && <p className="muted">{t('noMembers')}</p>}
+        </div>}
+        {bubbleChat && <>
+          <div className="chat-bubble-messages" aria-live="polite">
+            {messages.length === 0 && <div className="empty-message">{t('noMessages')}</div>}
+            {messages.map(m => <div key={m.id} className={`message-row ${m.sender_id === userId ? 'mine' : ''}`}><div className={`message ${m.sender_id === userId ? 'mine' : ''} ${m.failed ? 'message-failed' : ''}`}><p>{m.failed ? m.text : renderMessageBody(m.text)}</p><small>{when(m.created_at)}</small></div></div>)}
+          </div>
+          <form className="message-form" onSubmit={sendMessage}><input aria-label={t('writeMessage')} placeholder={!recipientKey ? t('contactKeyMissing') : t('writeMessage')} maxLength={MAX_MESSAGE} value={messageText} onChange={e => setMessageText(e.target.value)} disabled={!recipientKey || blockedIds.includes(recipient)}/><button className="primary" disabled={busy !== '' || !messageText.trim() || !recipientKey || blockedIds.includes(recipient)} aria-label={t('sendMessage')}><Send size={17}/></button></form>
+        </>}
+      </section>}
+    </>}
     {lightbox && <Lightbox
       t={t}
       urls={lightbox.paths.map(p => publicUrl(POST_IMAGE_BUCKET, p))}
