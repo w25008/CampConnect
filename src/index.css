@@ -361,3 +361,9 @@ button,input,textarea,select{font:inherit}
 .comment-like{border:0;background:transparent;color:var(--muted);display:inline-flex;align-items:center;gap:4px;padding:3px 2px;margin-top:2px;font-size:.78rem;font-weight:650}
 .comment-like:hover,.comment-like.active{color:var(--like)}
 .share-caption{display:block;width:100%;resize:vertical;background:var(--input);border:1px solid var(--border-strong);border-radius:12px;color:var(--text);padding:12px;margin:10px 0 14px}
+
+/* Touch screens keep :hover stuck on the last tapped tab, which made Home
+   look selected while another page was open. Only real pointers get hover. */
+@media (hover: none) {
+  .sidebar .nav-link:hover:not(.selected) { background: none; color: var(--nav-muted); }
+}
