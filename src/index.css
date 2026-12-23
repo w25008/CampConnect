@@ -372,7 +372,7 @@ button,input,textarea,select{font:inherit}
    iOS does not let a web app float over other apps, so this lives in-app. */
 .chat-bubble{position:fixed;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));width:58px;height:58px;border-radius:50%;border:0;background:var(--coral);color:#fff;display:grid;place-items:center;box-shadow:0 10px 28px #0007;z-index:60;touch-action:none;cursor:pointer;padding:0}
 .chat-bubble .avatar{width:58px;height:58px;font-size:1rem}
-.chat-bubble .avatar img{width:58px;height:58px;border-radius:50%;object-fit:cover}
+.chat-bubble img.avatar{object-fit:cover}
 .chat-bubble-badge{position:absolute;top:-2px;right:-2px;margin:0}
 .chat-bubble-panel{position:fixed;right:12px;bottom:calc(88px + env(safe-area-inset-bottom));width:min(340px,calc(100vw - 24px));max-height:min(520px,calc(100dvh - 120px));display:flex;flex-direction:column;z-index:60;box-shadow:0 18px 48px #0009;overflow:hidden}
 .chat-bubble-head{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--border)}

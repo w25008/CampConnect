@@ -321,6 +321,7 @@ export default function App() {
   const [bubbleChat, setBubbleChat] = useState(''); // person id open in the bubble, '' = contact list
   const [bubblePos, setBubblePos] = useState(null); // { x, y } once dragged; null = bottom-right
   const bubbleDrag = useRef(null);
+  const bubbleMessagesRef = useRef(null);
   const [query, setQuery] = useState('');
   const [postText, setPostText] = useState('');
   const [postAudience, setPostAudience] = useState('school');
@@ -876,6 +877,17 @@ export default function App() {
     } catch { setVerifiedRecipientFingerprint(''); setRecipientKeyChanged(false); }
   }, [userId, recipient, recipientFingerprint, fingerprintOwner]);
   useEffect(() => { if ((tab === 'messages' || bubbleChat) && chatIdentity?.privateKey) loadMessages(); }, [tab, bubbleChat, loadMessages, chatIdentity]);
+  // Keep the mini chat pinned to the newest message, like the full page.
+  useEffect(() => {
+    const el = bubbleMessagesRef.current;
+    if (el && bubbleOpen && bubbleChat) el.scrollTop = el.scrollHeight;
+  }, [messages, bubbleOpen, bubbleChat]);
+  useEffect(() => {
+    if (!bubbleOpen) return undefined;
+    const onKey = e => { if (e.key === 'Escape') setBubbleOpen(false); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [bubbleOpen]);
   useEffect(() => {
     if (tab !== 'profile' || !viewProfileId) return;
     setProfileView(v => (v.id === viewProfileId ? { ...v, loading: true } : { id: viewProfileId, data: null, posts: [], followers: 0, following: 0, loading: true }));
@@ -2561,7 +2573,7 @@ export default function App() {
           {contacts.length === 0 && <p className="muted">{t('noMembers')}</p>}
         </div>}
         {bubbleChat && <>
-          <div className="chat-bubble-messages" aria-live="polite">
+          <div className="chat-bubble-messages" aria-live="polite" ref={bubbleMessagesRef}>
             {messages.length === 0 && <div className="empty-message">{t('noMessages')}</div>}
             {messages.map(m => <div key={m.id} className={`message-row ${m.sender_id === userId ? 'mine' : ''}`}><div className={`message ${m.sender_id === userId ? 'mine' : ''} ${m.failed ? 'message-failed' : ''}`}><p>{m.failed ? m.text : renderMessageBody(m.text)}</p><small>{when(m.created_at)}</small></div></div>)}
           </div>
